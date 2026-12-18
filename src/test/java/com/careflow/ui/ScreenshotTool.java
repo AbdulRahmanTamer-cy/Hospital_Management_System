@@ -83,6 +83,9 @@ public final class ScreenshotTool {
                 ctx.app().billing().all().stream().filter(i -> !i.getPayments().isEmpty()
                                 && i.getState() != com.careflow.enums.InvoiceState.PAID).findFirst()
                         .ifPresent(i -> com.careflow.ui.views.InvoiceDialogs.open(ctx, i));
+            } else if (name.equals("doctorform")) {
+                var ctx = app.shell().context();
+                com.careflow.ui.views.DoctorFormDialog.open(ctx, ctx.app().doctors().all().get(0));
             } else if (name.equals("reschedule")) {
                 var ctx = app.shell().context();
                 ctx.app().appointments().between(ctx.today().plusDays(1), ctx.today().plusDays(7)).stream()
