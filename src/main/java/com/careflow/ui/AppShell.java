@@ -15,6 +15,7 @@ import com.careflow.ui.components.Overlay;
 import com.careflow.ui.components.SearchInput;
 import com.careflow.ui.components.SidebarNav;
 import com.careflow.ui.views.PatientFileDialog;
+import com.careflow.ui.views.UsersView;
 import com.careflow.ui.views.View;
 import com.careflow.ui.views.Views;
 import javafx.geometry.Side;
@@ -201,7 +202,10 @@ public final class AppShell implements Navigator {
             button.setOnAction(e -> go(Page.BILLING));
         } else {
             button = Ui.primary("Add staff account", Feather.USER_PLUS);
-            button.setOnAction(e -> go(Page.USERS));
+            button.setOnAction(e -> {
+                go(Page.USERS);
+                UsersView.openCreate(ctx);
+            });
         }
         button.getStyleClass().add("cta-button");
         return button;
