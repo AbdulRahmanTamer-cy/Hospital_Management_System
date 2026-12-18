@@ -74,6 +74,10 @@ public final class ScreenshotTool {
                 ctx.app().queue().active(ctx.doctorId().orElseThrow()).stream()
                         .filter(t -> t.getStatus() == com.careflow.enums.QueueStatus.CALLED).findFirst()
                         .ifPresent(t -> ctx.app().hospital().startConsultation(t.getId()));
+            } else if (name.equals("dispense")) {
+                var ctx = app.shell().context();
+                ctx.app().pharmacy().pending().stream().findFirst()
+                        .ifPresent(p -> com.careflow.ui.views.DispenseDialog.open(ctx, p));
             } else if (name.equals("reschedule")) {
                 var ctx = app.shell().context();
                 ctx.app().appointments().between(ctx.today().plusDays(1), ctx.today().plusDays(7)).stream()

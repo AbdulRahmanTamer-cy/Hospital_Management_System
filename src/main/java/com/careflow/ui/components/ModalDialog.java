@@ -55,6 +55,14 @@ public final class ModalDialog extends VBox {
         ScrollPane scroll = new ScrollPane(body);
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        // Ask for exactly the content's height so short dialogs never show a scrollbar; the
+        // overlay still caps the dialog at the window height, and then the body scrolls.
+        scroll.prefViewportHeightProperty().bind(body.heightProperty());
+        scroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        Runnable updateScrollBar = () -> scroll.setVbarPolicy(body.getHeight() > scroll.getViewportBounds().getHeight() + 1
+                ? ScrollPane.ScrollBarPolicy.AS_NEEDED : ScrollPane.ScrollBarPolicy.NEVER);
+        body.heightProperty().addListener((obs, old, h) -> updateScrollBar.run());
+        scroll.viewportBoundsProperty().addListener((obs, old, b) -> updateScrollBar.run());
         VBox.setVgrow(scroll, Priority.ALWAYS);
 
         footer.getStyleClass().add("modal-footer");
