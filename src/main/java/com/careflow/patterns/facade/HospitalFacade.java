@@ -247,6 +247,20 @@ public final class HospitalFacade {
         });
     }
 
+    // ------------------------------------------------------------ billing
+
+    /** Sets an invoice's discount and insurance coverage together: both are applied or neither. */
+    public Result<Invoice> adjustInvoice(String invoiceId, BigDecimal discountPercent, BigDecimal coveragePercent,
+                                         String insuranceProvider) {
+        return transactions.inTransaction(() -> {
+            Result<Invoice> discounted = billing.applyDiscount(invoiceId, discountPercent);
+            if (discounted.isFailure()) {
+                return discounted;
+            }
+            return billing.applyInsurance(invoiceId, coveragePercent, insuranceProvider);
+        });
+    }
+
     // ------------------------------------------------------------ patient file
 
     public Optional<PatientFile> patientFile(String patientId) {
