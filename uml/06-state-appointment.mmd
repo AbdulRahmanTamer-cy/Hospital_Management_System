@@ -1,0 +1,50 @@
+%% CareFlow - State Diagram #1: Appointment lifecycle
+%% States are the AppointmentStatus enum. Allowed transitions come from the State pattern classes
+%% BookedState, CheckedInState, InProgressState and FinalState (patterns/state); guards come from
+%% AppointmentService, QueueService and HospitalFacade. Label format: event [guard] / action.
+stateDiagram-v2
+    direction LR
+
+    [*] --> BOOKED : book() [patient exists, doctor active, department open, slot in future, within working hours, on slot grid, no overlap] / status = BOOKED
+
+    BOOKED --> BOOKED : reschedule(newDate, newStart) [canReschedule() and checkSlot ok] / date and times replaced
+    BOOKED --> CHECKED_IN : checkIn(at) [date == today] / checkedInAt = at, QueueService.enqueue() issues WAITING token
+    BOOKED --> CANCELLED : cancel(why) / cancellationReason = why
+    BOOKED --> NO_SHOW : markNoShow() [receptionist, MANAGE_APPOINTMENTS]
+
+    CHECKED_IN --> IN_PROGRESS : start() [queue token CALLED, beginConsultation ok] / token IN_CONSULTATION
+    CHECKED_IN --> CANCELLED : cancel(why) or cancelFromQueue(why) / active token closed as DONE
+    CHECKED_IN --> NO_SHOW : noShowFromQueue() [missedCalls >= maxMissedCalls] / token NO_SHOW
+
+    IN_PROGRESS --> COMPLETED : complete(at) [ConsultationService.record ok, diagnosis present] / completedAt = at, token DONE, invoice issued
+
+    COMPLETED --> [*]
+    CANCELLED --> [*]
+    NO_SHOW --> [*]
+
+    BOOKED : BOOKED
+    BOOKED : occupiesSlot() = true
+    BOOKED : canReschedule() = true
+    CHECKED_IN : CHECKED_IN
+    CHECKED_IN : occupiesSlot() = true
+    IN_PROGRESS : IN_PROGRESS
+    IN_PROGRESS : occupiesSlot() = true
+    COMPLETED : COMPLETED
+    COMPLETED : isFinal() = true
+    CANCELLED : CANCELLED
+    CANCELLED : isFinal() = true, slot released
+    NO_SHOW : NO_SHOW
+    NO_SHOW : isFinal() = true, slot released
+
+    note right of IN_PROGRESS
+        InProgressState only overrides complete().
+        cancel(), markNoShow() and checkIn() fall back to the
+        interface default refuse(), which returns Result.fail
+        "Cannot cancel an appointment that is in progress."
+    end note
+
+    note left of COMPLETED
+        Terminal states share one FinalState object per status.
+        It overrides no event, so every further transition is
+        refused and AppointmentStatus.isFinal() is true.
+    end note
