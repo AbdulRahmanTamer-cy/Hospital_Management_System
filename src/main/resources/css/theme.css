@@ -1,0 +1,1567 @@
+/*
+ * CareFlow design system - dark, Vercel / shadcn inspired.
+ *
+ * Tokens are JavaFX "looked-up colours" defined on .root and reused everywhere below.
+ * Inter Medium / Inter SemiBold are separate families in JavaFX, so weights are chosen by family.
+ */
+
+/* ============================================================ tokens */
+
+.root {
+    -cf-canvas: #09090b;
+    -cf-sidebar: #0c0c0e;
+    -cf-surface: #111113;
+    -cf-surface-2: #141416;
+    -cf-surface-3: #1a1a1d;
+    -cf-border: rgba(255, 255, 255, 0.08);
+    -cf-border-strong: rgba(255, 255, 255, 0.14);
+    -cf-hover: rgba(255, 255, 255, 0.06);
+    -cf-active: rgba(255, 255, 255, 0.09);
+    -cf-divider: rgba(255, 255, 255, 0.06);
+
+    -cf-text: #fafafa;
+    -cf-text-2: #a1a1aa;
+    -cf-muted: #71717a;
+
+    -cf-blue: #60a5fa;
+    -cf-blue-fill: rgba(59, 130, 246, 0.12);
+    -cf-blue-border: rgba(59, 130, 246, 0.25);
+    -cf-emerald: #34d399;
+    -cf-emerald-fill: rgba(16, 185, 129, 0.12);
+    -cf-emerald-border: rgba(16, 185, 129, 0.25);
+    -cf-amber: #fbbf24;
+    -cf-amber-fill: rgba(245, 158, 11, 0.12);
+    -cf-amber-border: rgba(245, 158, 11, 0.25);
+    -cf-rose: #fb7185;
+    -cf-rose-fill: rgba(244, 63, 94, 0.12);
+    -cf-rose-border: rgba(244, 63, 94, 0.25);
+    -cf-violet: #a78bfa;
+    -cf-violet-fill: rgba(139, 92, 246, 0.12);
+    -cf-violet-border: rgba(139, 92, 246, 0.25);
+
+    -fx-font-family: "Inter";
+    -fx-font-size: 13px;
+    -fx-background-color: -cf-canvas;
+    -fx-base: #111113;
+    -fx-background: -cf-canvas;
+    -fx-control-inner-background: -cf-surface;
+    -fx-control-inner-background-alt: -cf-surface;
+    -fx-accent: #27272a;
+    -fx-default-button: #fafafa;
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+    -fx-text-base-color: -cf-text;
+    -fx-text-background-color: -cf-text;
+    -fx-text-inner-color: -cf-text;
+    -fx-selection-bar: rgba(255, 255, 255, 0.10);
+    -fx-selection-bar-non-focused: rgba(255, 255, 255, 0.08);
+    -fx-selection-bar-text: -cf-text;
+}
+
+.text {
+    -fx-font-smoothing-type: gray;
+}
+
+/* ============================================================ typography */
+
+.label {
+    -fx-text-fill: -cf-text;
+}
+
+.text-secondary { -fx-text-fill: -cf-text-2; }
+.text-muted { -fx-text-fill: -cf-muted; }
+.text-small { -fx-font-size: 12px; }
+.text-xs { -fx-font-size: 11px; }
+.text-medium { -fx-font-family: "Inter Medium"; }
+.text-semibold { -fx-font-family: "Inter SemiBold"; }
+.text-bold { -fx-font-family: "Inter"; -fx-font-weight: bold; }
+.text-mono { -fx-font-family: "Consolas", "Cascadia Mono", monospace; }
+.text-blue { -fx-text-fill: -cf-blue; }
+.text-emerald { -fx-text-fill: -cf-emerald; }
+.text-amber { -fx-text-fill: -cf-amber; }
+.text-rose { -fx-text-fill: -cf-rose; }
+.text-violet { -fx-text-fill: -cf-violet; }
+
+.page-title {
+    -fx-font-family: "Inter";
+    -fx-font-weight: bold;
+    -fx-font-size: 28px;
+    -fx-text-fill: -cf-text;
+}
+
+.page-subtitle {
+    -fx-font-size: 13.5px;
+    -fx-text-fill: -cf-text-2;
+}
+
+.section-title {
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 15px;
+    -fx-text-fill: -cf-text;
+}
+
+.card-title {
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 14px;
+    -fx-text-fill: -cf-text;
+}
+
+.card-subtitle {
+    -fx-font-size: 12px;
+    -fx-text-fill: -cf-muted;
+}
+
+.field-label {
+    -fx-font-family: "Inter Medium";
+    -fx-font-size: 12px;
+    -fx-text-fill: -cf-text-2;
+}
+
+.field-hint {
+    -fx-font-size: 11.5px;
+    -fx-text-fill: -cf-muted;
+}
+
+.icon { -fx-icon-color: -cf-text-2; }
+.icon-muted { -fx-icon-color: -cf-muted; }
+.icon-blue { -fx-icon-color: -cf-blue; }
+.icon-emerald { -fx-icon-color: -cf-emerald; }
+.icon-amber { -fx-icon-color: -cf-amber; }
+.icon-rose { -fx-icon-color: -cf-rose; }
+.icon-violet { -fx-icon-color: -cf-violet; }
+.icon-dark { -fx-icon-color: #09090b; }
+
+/* ============================================================ app shell */
+
+.app-content {
+    -fx-background-color: -cf-canvas;
+}
+
+.sidebar {
+    -fx-background-color: -cf-sidebar;
+    -fx-border-color: transparent -cf-border transparent transparent;
+    -fx-border-width: 0 1 0 0;
+    -fx-padding: 14 12 14 12;
+    -fx-spacing: 4;
+}
+
+.brand {
+    -fx-padding: 2 6 10 6;
+    -fx-spacing: 10;
+    -fx-alignment: center-left;
+}
+
+.brand-mark {
+    -fx-background-color: #fafafa;
+    -fx-background-radius: 7;
+    -fx-min-width: 26;
+    -fx-min-height: 26;
+    -fx-max-width: 26;
+    -fx-max-height: 26;
+    -fx-alignment: center;
+}
+
+.brand-name {
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 14px;
+}
+
+.org-card {
+    -fx-background-color: -cf-surface;
+    -fx-border-color: -cf-border;
+    -fx-border-radius: 9;
+    -fx-background-radius: 9;
+    -fx-padding: 9 10 9 10;
+    -fx-spacing: 10;
+    -fx-alignment: center-left;
+}
+
+.org-mark {
+    -fx-background-color: linear-gradient(to bottom right, #3f3f46, #18181b);
+    -fx-background-radius: 7;
+    -fx-min-width: 30;
+    -fx-min-height: 30;
+    -fx-max-width: 30;
+    -fx-max-height: 30;
+    -fx-alignment: center;
+}
+
+.org-name {
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 12.5px;
+}
+
+.org-role {
+    -fx-font-size: 11.5px;
+    -fx-text-fill: -cf-muted;
+}
+
+.nav-section-label {
+    -fx-font-family: "Inter Medium";
+    -fx-font-size: 11.5px;
+    -fx-text-fill: -cf-muted;
+    -fx-padding: 14 8 4 8;
+}
+
+.nav-item {
+    -fx-background-color: transparent;
+    -fx-background-radius: 7;
+    -fx-padding: 7 9 7 9;
+    -fx-spacing: 10;
+    -fx-alignment: center-left;
+    -fx-cursor: hand;
+}
+
+.nav-item .nav-label {
+    -fx-text-fill: -cf-text-2;
+    -fx-font-family: "Inter Medium";
+    -fx-font-size: 13px;
+}
+
+.nav-item .ikonli-font-icon {
+    -fx-icon-color: -cf-muted;
+}
+
+.nav-item:hover {
+    -fx-background-color: -cf-hover;
+}
+
+.nav-item:hover .nav-label {
+    -fx-text-fill: -cf-text;
+}
+
+.nav-item.active {
+    -fx-background-color: -cf-active;
+}
+
+.nav-item.active .nav-label {
+    -fx-text-fill: -cf-text;
+}
+
+.nav-item.active .ikonli-font-icon {
+    -fx-icon-color: -cf-text;
+}
+
+.nav-badge {
+    -fx-background-color: -cf-amber-fill;
+    -fx-border-color: -cf-amber-border;
+    -fx-border-radius: 99;
+    -fx-background-radius: 99;
+    -fx-text-fill: -cf-amber;
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 10.5px;
+    -fx-padding: 0 6 0 6;
+    -fx-min-width: 20;
+    -fx-alignment: center;
+}
+
+.nav-badge.rose {
+    -fx-background-color: -cf-rose-fill;
+    -fx-border-color: -cf-rose-border;
+    -fx-text-fill: -cf-rose;
+}
+
+.sidebar-footer {
+    -fx-border-color: -cf-border transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+    -fx-padding: 12 4 0 4;
+    -fx-spacing: 10;
+    -fx-alignment: center-left;
+}
+
+.user-name {
+    -fx-font-family: "Inter Medium";
+    -fx-font-size: 12.5px;
+}
+
+.user-role {
+    -fx-font-size: 11px;
+    -fx-text-fill: -cf-muted;
+}
+
+.topbar {
+    -fx-background-color: -cf-canvas;
+    -fx-border-color: transparent transparent -cf-border transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 10 28 10 28;
+    -fx-spacing: 10;
+    -fx-alignment: center-left;
+    -fx-min-height: 54;
+}
+
+.breadcrumb {
+    -fx-font-size: 13px;
+    -fx-text-fill: -cf-muted;
+}
+
+.breadcrumb-sep {
+    -fx-icon-color: #3f3f46;
+}
+
+.breadcrumb-current {
+    -fx-font-family: "Inter Medium";
+    -fx-font-size: 13px;
+    -fx-text-fill: -cf-text;
+}
+
+.page {
+    -fx-padding: 26 28 36 28;
+    -fx-spacing: 20;
+}
+
+/* ============================================================ buttons */
+
+.button {
+    -fx-background-color: transparent;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-text-fill: -cf-text;
+    -fx-font-family: "Inter Medium";
+    -fx-font-size: 13px;
+    -fx-padding: 7 13 7 13;
+    -fx-cursor: hand;
+    -fx-graphic-text-gap: 7;
+}
+
+.button:disabled {
+    -fx-opacity: 0.4;
+}
+
+.btn-primary {
+    -fx-background-color: #fafafa;
+    -fx-text-fill: #09090b;
+}
+
+.btn-primary:hover {
+    -fx-background-color: #e4e4e7;
+}
+
+.btn-primary:pressed {
+    -fx-background-color: #d4d4d8;
+}
+
+.btn-primary .ikonli-font-icon {
+    -fx-icon-color: #09090b;
+}
+
+.btn-outline {
+    -fx-background-color: -cf-surface;
+    -fx-border-color: -cf-border-strong;
+}
+
+.btn-outline:hover {
+    -fx-background-color: -cf-surface-3;
+}
+
+.btn-outline .ikonli-font-icon,
+.btn-ghost .ikonli-font-icon {
+    -fx-icon-color: -cf-text-2;
+}
+
+.btn-ghost {
+    -fx-text-fill: -cf-text-2;
+}
+
+.btn-ghost:hover {
+    -fx-background-color: -cf-hover;
+    -fx-text-fill: -cf-text;
+}
+
+.btn-danger {
+    -fx-background-color: -cf-rose-fill;
+    -fx-border-color: -cf-rose-border;
+    -fx-text-fill: -cf-rose;
+}
+
+.btn-danger:hover {
+    -fx-background-color: rgba(244, 63, 94, 0.2);
+}
+
+.btn-danger .ikonli-font-icon {
+    -fx-icon-color: -cf-rose;
+}
+
+.btn-success {
+    -fx-background-color: -cf-emerald-fill;
+    -fx-border-color: -cf-emerald-border;
+    -fx-text-fill: -cf-emerald;
+}
+
+.btn-success:hover {
+    -fx-background-color: rgba(16, 185, 129, 0.2);
+}
+
+.btn-success .ikonli-font-icon {
+    -fx-icon-color: -cf-emerald;
+}
+
+.btn-sm {
+    -fx-font-size: 12px;
+    -fx-padding: 4 10 4 10;
+    -fx-background-radius: 7;
+    -fx-border-radius: 7;
+}
+
+.btn-lg {
+    -fx-font-size: 13.5px;
+    -fx-padding: 10 16 10 16;
+}
+
+.btn-icon {
+    -fx-padding: 6;
+    -fx-min-width: 30;
+    -fx-min-height: 30;
+}
+
+.btn-block {
+    -fx-max-width: Infinity;
+}
+
+.cta-button {
+    -fx-max-width: Infinity;
+    -fx-alignment: center;
+    -fx-padding: 8 12 8 12;
+}
+
+.link-button {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+    -fx-text-fill: -cf-text-2;
+    -fx-font-family: "Inter Medium";
+    -fx-font-size: 12px;
+    -fx-underline: false;
+    -fx-cursor: hand;
+}
+
+.link-button:hover {
+    -fx-text-fill: -cf-text;
+    -fx-underline: true;
+}
+
+/* ============================================================ cards */
+
+.card {
+    -fx-background-color: -cf-surface;
+    -fx-border-color: -cf-border;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-padding: 18;
+    -fx-spacing: 14;
+}
+
+.card-flush {
+    -fx-padding: 0;
+    -fx-spacing: 0;
+}
+
+.card-header {
+    -fx-spacing: 10;
+    -fx-alignment: center-left;
+}
+
+.card-flush > .card-header {
+    -fx-padding: 16 18 12 18;
+}
+
+.stat-card {
+    -fx-background-color: -cf-surface;
+    -fx-border-color: -cf-border;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-padding: 16 18 18 18;
+    -fx-spacing: 10;
+    -fx-min-height: 118;
+}
+
+.stat-card.tint-blue {
+    -fx-background-color: linear-gradient(to bottom right, rgba(59, 130, 246, 0.16), rgba(59, 130, 246, 0.04) 70%), -cf-surface;
+    -fx-border-color: rgba(59, 130, 246, 0.22);
+}
+
+.stat-card.tint-emerald {
+    -fx-background-color: linear-gradient(to bottom right, rgba(16, 185, 129, 0.16), rgba(16, 185, 129, 0.04) 70%), -cf-surface;
+    -fx-border-color: rgba(16, 185, 129, 0.22);
+}
+
+.stat-card.tint-amber {
+    -fx-background-color: linear-gradient(to bottom right, rgba(245, 158, 11, 0.14), rgba(245, 158, 11, 0.03) 70%), -cf-surface;
+    -fx-border-color: rgba(245, 158, 11, 0.22);
+}
+
+.stat-card.tint-rose {
+    -fx-background-color: linear-gradient(to bottom right, rgba(244, 63, 94, 0.14), rgba(244, 63, 94, 0.03) 70%), -cf-surface;
+    -fx-border-color: rgba(244, 63, 94, 0.22);
+}
+
+.stat-card.tint-violet {
+    -fx-background-color: linear-gradient(to bottom right, rgba(139, 92, 246, 0.18), rgba(139, 92, 246, 0.04) 70%), -cf-surface;
+    -fx-border-color: rgba(139, 92, 246, 0.24);
+}
+
+.stat-label {
+    -fx-font-family: "Inter Medium";
+    -fx-font-size: 12.5px;
+    -fx-text-fill: -cf-text-2;
+}
+
+.stat-card.tint-blue .stat-label { -fx-text-fill: #93c5fd; }
+.stat-card.tint-emerald .stat-label { -fx-text-fill: #6ee7b7; }
+.stat-card.tint-amber .stat-label { -fx-text-fill: #fcd34d; }
+.stat-card.tint-rose .stat-label { -fx-text-fill: #fda4af; }
+.stat-card.tint-violet .stat-label { -fx-text-fill: #c4b5fd; }
+
+.stat-value {
+    -fx-font-family: "Inter";
+    -fx-font-weight: bold;
+    -fx-font-size: 30px;
+    -fx-text-fill: -cf-text;
+}
+
+.stat-value-sm {
+    -fx-font-family: "Inter";
+    -fx-font-weight: bold;
+    -fx-font-size: 22px;
+    -fx-text-fill: -cf-text;
+}
+
+.stat-sub {
+    -fx-font-size: 12px;
+    -fx-text-fill: -cf-muted;
+}
+
+.stat-sub-strong {
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 12px;
+    -fx-text-fill: -cf-text-2;
+}
+
+.mini-stat {
+    -fx-background-color: -cf-surface-2;
+    -fx-border-color: -cf-border;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-padding: 12 14 12 14;
+    -fx-spacing: 4;
+}
+
+/* ============================================================ banners */
+
+.banner {
+    -fx-background-radius: 10;
+    -fx-border-radius: 10;
+    -fx-padding: 12 14 12 16;
+    -fx-spacing: 12;
+    -fx-alignment: center-left;
+}
+
+.banner-title {
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 13.5px;
+}
+
+.banner-message {
+    -fx-font-size: 12.5px;
+    -fx-text-fill: -cf-text-2;
+}
+
+.banner.amber { -fx-background-color: -cf-amber-fill; -fx-border-color: -cf-amber-border; }
+.banner.amber .banner-title { -fx-text-fill: #fde68a; }
+.banner.amber .banner-icon { -fx-background-color: rgba(245, 158, 11, 0.18); }
+.banner.blue { -fx-background-color: -cf-blue-fill; -fx-border-color: -cf-blue-border; }
+.banner.blue .banner-title { -fx-text-fill: #bfdbfe; }
+.banner.blue .banner-icon { -fx-background-color: rgba(59, 130, 246, 0.18); }
+.banner.rose { -fx-background-color: -cf-rose-fill; -fx-border-color: -cf-rose-border; }
+.banner.rose .banner-title { -fx-text-fill: #fecdd3; }
+.banner.rose .banner-icon { -fx-background-color: rgba(244, 63, 94, 0.18); }
+.banner.emerald { -fx-background-color: -cf-emerald-fill; -fx-border-color: -cf-emerald-border; }
+.banner.emerald .banner-title { -fx-text-fill: #a7f3d0; }
+.banner.emerald .banner-icon { -fx-background-color: rgba(16, 185, 129, 0.18); }
+
+.banner-icon {
+    -fx-background-radius: 8;
+    -fx-min-width: 32;
+    -fx-min-height: 32;
+    -fx-max-width: 32;
+    -fx-max-height: 32;
+    -fx-alignment: center;
+}
+
+.banner .btn-banner {
+    -fx-background-color: rgba(255, 255, 255, 0.06);
+    -fx-border-color: rgba(255, 255, 255, 0.14);
+    -fx-text-fill: -cf-text;
+    -fx-font-size: 12.5px;
+    -fx-padding: 6 12 6 12;
+}
+
+.banner .btn-banner:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.12);
+}
+
+.form-error {
+    -fx-background-color: -cf-rose-fill;
+    -fx-border-color: -cf-rose-border;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-padding: 10 12 10 12;
+    -fx-spacing: 10;
+    -fx-alignment: top-left;
+}
+
+.form-error .label {
+    -fx-text-fill: #fecdd3;
+    -fx-font-size: 12.5px;
+}
+
+/* ============================================================ badges & avatars */
+
+.badge {
+    -fx-background-radius: 99;
+    -fx-border-radius: 99;
+    -fx-padding: 2 9 2 8;
+    -fx-spacing: 6;
+    -fx-alignment: center-left;
+    -fx-background-color: rgba(255, 255, 255, 0.05);
+    -fx-border-color: -cf-border-strong;
+}
+
+.badge .badge-text {
+    -fx-font-family: "Inter Medium";
+    -fx-font-size: 11.5px;
+    -fx-text-fill: -cf-text-2;
+}
+
+.badge .badge-dot {
+    -fx-fill: -cf-muted;
+}
+
+.badge.blue { -fx-background-color: -cf-blue-fill; -fx-border-color: -cf-blue-border; }
+.badge.blue .badge-text { -fx-text-fill: -cf-blue; }
+.badge.blue .badge-dot { -fx-fill: -cf-blue; }
+.badge.emerald { -fx-background-color: -cf-emerald-fill; -fx-border-color: -cf-emerald-border; }
+.badge.emerald .badge-text { -fx-text-fill: -cf-emerald; }
+.badge.emerald .badge-dot { -fx-fill: -cf-emerald; }
+.badge.amber { -fx-background-color: -cf-amber-fill; -fx-border-color: -cf-amber-border; }
+.badge.amber .badge-text { -fx-text-fill: -cf-amber; }
+.badge.amber .badge-dot { -fx-fill: -cf-amber; }
+.badge.rose { -fx-background-color: -cf-rose-fill; -fx-border-color: -cf-rose-border; }
+.badge.rose .badge-text { -fx-text-fill: -cf-rose; }
+.badge.rose .badge-dot { -fx-fill: -cf-rose; }
+.badge.violet { -fx-background-color: -cf-violet-fill; -fx-border-color: -cf-violet-border; }
+.badge.violet .badge-text { -fx-text-fill: -cf-violet; }
+.badge.violet .badge-dot { -fx-fill: -cf-violet; }
+
+.chip {
+    -fx-background-color: -cf-surface-3;
+    -fx-border-color: -cf-border;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-padding: 2 7 2 7;
+    -fx-font-size: 11.5px;
+    -fx-text-fill: -cf-text-2;
+}
+
+.kbd {
+    -fx-background-color: -cf-surface-3;
+    -fx-border-color: -cf-border-strong;
+    -fx-background-radius: 5;
+    -fx-border-radius: 5;
+    -fx-padding: 0 5 0 5;
+    -fx-font-size: 10.5px;
+    -fx-text-fill: -cf-muted;
+}
+
+.avatar {
+    -fx-background-radius: 99;
+    -fx-alignment: center;
+    -fx-border-radius: 99;
+    -fx-border-color: rgba(255, 255, 255, 0.08);
+}
+
+.avatar .label {
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 11px;
+}
+
+.avatar.lg .label {
+    -fx-font-size: 16px;
+}
+
+.avatar.tone-0 { -fx-background-color: rgba(59, 130, 246, 0.18); }
+.avatar.tone-0 .label { -fx-text-fill: #93c5fd; }
+.avatar.tone-1 { -fx-background-color: rgba(16, 185, 129, 0.18); }
+.avatar.tone-1 .label { -fx-text-fill: #6ee7b7; }
+.avatar.tone-2 { -fx-background-color: rgba(245, 158, 11, 0.18); }
+.avatar.tone-2 .label { -fx-text-fill: #fcd34d; }
+.avatar.tone-3 { -fx-background-color: rgba(244, 63, 94, 0.18); }
+.avatar.tone-3 .label { -fx-text-fill: #fda4af; }
+.avatar.tone-4 { -fx-background-color: rgba(139, 92, 246, 0.2); }
+.avatar.tone-4 .label { -fx-text-fill: #c4b5fd; }
+.avatar.tone-5 { -fx-background-color: rgba(255, 255, 255, 0.08); }
+.avatar.tone-5 .label { -fx-text-fill: #e4e4e7; }
+
+/* ============================================================ inputs */
+
+.text-field,
+.password-field,
+.text-area,
+.combo-box-base,
+.spinner {
+    -fx-background-color: -cf-surface;
+    -fx-background-radius: 8;
+    -fx-border-color: -cf-border-strong;
+    -fx-border-radius: 8;
+    -fx-text-fill: -cf-text;
+    -fx-prompt-text-fill: -cf-muted;
+    -fx-highlight-fill: rgba(96, 165, 250, 0.35);
+    -fx-highlight-text-fill: -cf-text;
+    -fx-font-size: 13px;
+}
+
+.text-field,
+.password-field {
+    -fx-padding: 7 10 7 10;
+}
+
+.text-field:focused,
+.password-field:focused,
+.text-area:focused,
+.combo-box-base:focused,
+.combo-box-base:showing,
+.spinner:focused {
+    -fx-border-color: rgba(255, 255, 255, 0.32);
+    -fx-background-color: -cf-surface;
+}
+
+.text-field:hover,
+.password-field:hover,
+.combo-box-base:hover,
+.text-area:hover {
+    -fx-border-color: rgba(255, 255, 255, 0.22);
+}
+
+.text-field:disabled,
+.combo-box-base:disabled,
+.text-area:disabled {
+    -fx-opacity: 0.55;
+}
+
+.text-area {
+    -fx-padding: 2;
+}
+
+.text-area .content {
+    -fx-background-color: transparent;
+    -fx-padding: 6 8 6 8;
+}
+
+.text-area .scroll-pane,
+.text-area .viewport {
+    -fx-background-color: transparent;
+}
+
+.search-box {
+    -fx-background-color: -cf-surface;
+    -fx-border-color: -cf-border-strong;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+    -fx-padding: 0 8 0 10;
+    -fx-spacing: 6;
+    -fx-alignment: center-left;
+    -fx-min-height: 34;
+}
+
+.search-box:hover {
+    -fx-border-color: rgba(255, 255, 255, 0.22);
+}
+
+.search-box .text-field {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 6 2 6 2;
+}
+
+.combo-box-base {
+    -fx-padding: 1 2 1 2;
+}
+
+.combo-box-base > .list-cell {
+    -fx-text-fill: -cf-text;
+    -fx-padding: 6 8 6 8;
+    -fx-background-color: transparent;
+}
+
+.combo-box-base > .arrow-button,
+.date-picker > .arrow-button {
+    -fx-background-color: transparent;
+    -fx-padding: 0 10 0 4;
+}
+
+.combo-box-base > .arrow-button > .arrow,
+.date-picker > .arrow-button > .arrow {
+    -fx-background-color: -cf-muted;
+}
+
+.date-picker > .text-field {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+}
+
+.date-picker > .arrow-button > .arrow {
+    -fx-shape: "M3,5 L13,5 L13,14 L3,14 Z M3,8 L13,8 M5,3 L5,6 M11,3 L11,6";
+    -fx-background-color: -cf-muted;
+    -fx-scale-shape: true;
+    -fx-padding: 6;
+}
+
+.combo-box-popup > .list-view,
+.context-menu {
+    -fx-background-color: #161618;
+    -fx-border-color: -cf-border-strong;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-padding: 4;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.55), 24, 0, 0, 8);
+}
+
+.combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .list-cell {
+    -fx-background-color: transparent;
+    -fx-text-fill: -cf-text;
+    -fx-padding: 7 10 7 10;
+    -fx-background-radius: 6;
+}
+
+.combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .list-cell:hover,
+.combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .list-cell:selected {
+    -fx-background-color: -cf-active;
+}
+
+.context-menu .menu-item {
+    -fx-background-radius: 6;
+    -fx-padding: 7 12 7 10;
+}
+
+.context-menu .menu-item .label {
+    -fx-text-fill: -cf-text;
+}
+
+.context-menu .menu-item:focused,
+.context-menu .menu-item:hover {
+    -fx-background-color: -cf-active;
+}
+
+.context-menu .separator .line {
+    -fx-border-color: -cf-border transparent transparent transparent;
+}
+
+.spinner {
+    -fx-padding: 0;
+}
+
+.spinner > .text-field {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+}
+
+.spinner .increment-arrow-button,
+.spinner .decrement-arrow-button {
+    -fx-background-color: transparent;
+    -fx-padding: 3 8 3 8;
+}
+
+.spinner .increment-arrow,
+.spinner .decrement-arrow {
+    -fx-background-color: -cf-muted;
+}
+
+.check-box {
+    -fx-text-fill: -cf-text;
+    -fx-label-padding: 0 0 0 8;
+}
+
+.check-box > .box {
+    -fx-background-color: -cf-surface;
+    -fx-border-color: rgba(255, 255, 255, 0.24);
+    -fx-border-radius: 5;
+    -fx-background-radius: 5;
+    -fx-padding: 3;
+}
+
+.check-box:selected > .box {
+    -fx-background-color: #fafafa;
+    -fx-border-color: #fafafa;
+}
+
+.check-box > .box > .mark {
+    -fx-background-color: transparent;
+}
+
+.check-box:selected > .box > .mark {
+    -fx-background-color: #09090b;
+}
+
+.radio-button {
+    -fx-text-fill: -cf-text;
+    -fx-label-padding: 0 0 0 8;
+}
+
+.radio-button > .radio {
+    -fx-background-color: -cf-surface;
+    -fx-border-color: rgba(255, 255, 255, 0.28);
+    -fx-border-radius: 99;
+    -fx-background-radius: 99;
+    -fx-padding: 4;
+}
+
+.radio-button:selected > .radio {
+    -fx-border-color: #fafafa;
+}
+
+.radio-button > .radio > .dot {
+    -fx-background-color: transparent;
+    -fx-padding: 3;
+}
+
+.radio-button:selected > .radio > .dot {
+    -fx-background-color: #fafafa;
+}
+
+.tooltip {
+    -fx-background-color: #18181b;
+    -fx-border-color: -cf-border-strong;
+    -fx-background-radius: 7;
+    -fx-border-radius: 7;
+    -fx-text-fill: -cf-text;
+    -fx-font-size: 12px;
+    -fx-padding: 6 9 6 9;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.5), 14, 0, 0, 4);
+}
+
+/* ============================================================ date picker popup */
+
+.date-picker-popup {
+    -fx-background-color: #161618;
+    -fx-border-color: -cf-border-strong;
+    -fx-background-radius: 10;
+    -fx-border-radius: 10;
+    -fx-padding: 8;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.55), 24, 0, 0, 8);
+}
+
+.date-picker-popup > .month-year-pane {
+    -fx-background-color: transparent;
+    -fx-padding: 4 4 8 4;
+}
+
+.date-picker-popup .spinner {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+}
+
+.date-picker-popup .spinner .label {
+    -fx-text-fill: -cf-text;
+    -fx-font-family: "Inter SemiBold";
+}
+
+.date-picker-popup .spinner .left-button,
+.date-picker-popup .spinner .right-button {
+    -fx-background-color: transparent;
+}
+
+.date-picker-popup .spinner .left-arrow,
+.date-picker-popup .spinner .right-arrow {
+    -fx-background-color: -cf-text-2;
+}
+
+.date-picker-popup > * > .calendar-grid {
+    -fx-background-color: transparent;
+}
+
+.date-picker-popup .day-name-cell {
+    -fx-text-fill: -cf-muted;
+    -fx-font-size: 11px;
+    -fx-background-color: transparent;
+}
+
+.date-picker-popup .date-cell {
+    -fx-background-color: transparent;
+    -fx-text-fill: -cf-text;
+    -fx-background-radius: 6;
+    -fx-padding: 6;
+}
+
+.date-picker-popup .date-cell:hover {
+    -fx-background-color: -cf-active;
+}
+
+.date-picker-popup .previous-month,
+.date-picker-popup .next-month {
+    -fx-text-fill: #52525b;
+}
+
+.date-picker-popup .today {
+    -fx-border-color: rgba(255, 255, 255, 0.3);
+    -fx-border-radius: 6;
+}
+
+.date-picker-popup .selected {
+    -fx-background-color: #fafafa;
+    -fx-text-fill: #09090b;
+}
+
+.date-picker-popup .date-cell:disabled {
+    -fx-opacity: 0.3;
+}
+
+/* ============================================================ tables */
+
+.table-view {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 0;
+    -fx-table-cell-border-color: transparent;
+}
+
+.table-view > .column-header-background {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent transparent -cf-border transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.table-view .column-header,
+.table-view .filler {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-size: 38;
+}
+
+.table-view .column-header .label {
+    -fx-text-fill: -cf-muted;
+    -fx-font-family: "Inter Medium";
+    -fx-font-size: 12px;
+    -fx-alignment: center-left;
+    -fx-padding: 0 0 0 10;
+}
+
+.table-view .column-header .arrow {
+    -fx-background-color: -cf-muted;
+}
+
+.table-view .column-resize-line {
+    -fx-background-color: -cf-border-strong;
+}
+
+.table-view .placeholder {
+    -fx-background-color: transparent;
+}
+
+.table-row-cell {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent transparent -cf-divider transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-cell-size: 54;
+    -fx-text-fill: -cf-text;
+}
+
+.table-row-cell:empty {
+    -fx-border-color: transparent;
+}
+
+.table-row-cell:filled:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.025);
+}
+
+.table-row-cell:filled:selected {
+    -fx-background-color: rgba(255, 255, 255, 0.05);
+}
+
+.table-cell {
+    -fx-text-fill: -cf-text;
+    -fx-padding: 0 10 0 10;
+    -fx-alignment: center-left;
+    -fx-border-color: transparent;
+    -fx-background-color: transparent;
+}
+
+.table-row-cell:selected .table-cell {
+    -fx-text-fill: -cf-text;
+}
+
+.table-view.compact .table-row-cell {
+    -fx-cell-size: 42;
+}
+
+.cell-primary {
+    -fx-font-family: "Inter Medium";
+    -fx-font-size: 13px;
+    -fx-text-fill: -cf-text;
+}
+
+.cell-secondary {
+    -fx-font-size: 11.5px;
+    -fx-text-fill: -cf-muted;
+}
+
+/* list rows (activity feed, schedules) */
+
+.list-row {
+    -fx-padding: 11 18 11 18;
+    -fx-spacing: 12;
+    -fx-alignment: center-left;
+    -fx-border-color: transparent transparent -cf-divider transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.list-row:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.02);
+}
+
+.list-row.last {
+    -fx-border-color: transparent;
+}
+
+.row-icon {
+    -fx-background-color: -cf-surface-3;
+    -fx-border-color: -cf-border;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-min-width: 30;
+    -fx-min-height: 30;
+    -fx-max-width: 30;
+    -fx-max-height: 30;
+    -fx-alignment: center;
+}
+
+/* ============================================================ scroll bars */
+
+.scroll-pane {
+    -fx-background-color: transparent;
+    -fx-background: transparent;
+    -fx-padding: 0;
+    -fx-border-color: transparent;
+}
+
+.scroll-pane > .viewport {
+    -fx-background-color: transparent;
+}
+
+.scroll-pane > .corner {
+    -fx-background-color: transparent;
+}
+
+.scroll-bar {
+    -fx-background-color: transparent;
+    -fx-padding: 2;
+}
+
+.scroll-bar:vertical {
+    -fx-pref-width: 10;
+}
+
+.scroll-bar:horizontal {
+    -fx-pref-height: 10;
+}
+
+.scroll-bar .thumb {
+    -fx-background-color: rgba(255, 255, 255, 0.12);
+    -fx-background-radius: 99;
+}
+
+.scroll-bar .thumb:hover,
+.scroll-bar .thumb:pressed {
+    -fx-background-color: rgba(255, 255, 255, 0.22);
+}
+
+.scroll-bar .track,
+.scroll-bar .track-background {
+    -fx-background-color: transparent;
+}
+
+.scroll-bar .increment-button,
+.scroll-bar .decrement-button {
+    -fx-padding: 0;
+    -fx-pref-height: 0;
+    -fx-pref-width: 0;
+}
+
+.scroll-bar .increment-arrow,
+.scroll-bar .decrement-arrow {
+    -fx-shape: " ";
+    -fx-padding: 0;
+}
+
+.list-view {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 0;
+}
+
+.list-view .list-cell {
+    -fx-background-color: transparent;
+    -fx-text-fill: -cf-text;
+    -fx-padding: 8 10 8 10;
+    -fx-background-radius: 7;
+}
+
+.list-view .list-cell:filled:hover {
+    -fx-background-color: -cf-hover;
+}
+
+.list-view .list-cell:filled:selected {
+    -fx-background-color: -cf-active;
+}
+
+/* ============================================================ segmented control */
+
+.segmented {
+    -fx-background-color: -cf-surface;
+    -fx-border-color: -cf-border;
+    -fx-background-radius: 9;
+    -fx-border-radius: 9;
+    -fx-padding: 3;
+    -fx-spacing: 2;
+    -fx-alignment: center-left;
+}
+
+.segment {
+    -fx-background-color: transparent;
+    -fx-background-radius: 6;
+    -fx-text-fill: -cf-text-2;
+    -fx-font-family: "Inter Medium";
+    -fx-font-size: 12.5px;
+    -fx-padding: 5 12 5 12;
+    -fx-cursor: hand;
+}
+
+.segment:hover {
+    -fx-text-fill: -cf-text;
+}
+
+.segment.selected {
+    -fx-background-color: #27272a;
+    -fx-text-fill: -cf-text;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.35), 4, 0, 0, 1);
+}
+
+.segment.selected .ikonli-font-icon {
+    -fx-icon-color: -cf-text;
+}
+
+/* ============================================================ modal, toast */
+
+.modal-scrim {
+    -fx-background-color: rgba(0, 0, 0, 0.65);
+}
+
+.modal {
+    -fx-background-color: #111113;
+    -fx-border-color: -cf-border-strong;
+    -fx-background-radius: 14;
+    -fx-border-radius: 14;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.6), 48, 0, 0, 18);
+}
+
+.modal-header {
+    -fx-padding: 20 22 6 22;
+    -fx-spacing: 4;
+}
+
+.modal-title {
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 17px;
+}
+
+.modal-body {
+    -fx-padding: 14 22 18 22;
+    -fx-spacing: 14;
+}
+
+.modal-footer {
+    -fx-padding: 14 22 16 22;
+    -fx-spacing: 8;
+    -fx-alignment: center-right;
+    -fx-border-color: -cf-border transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+    -fx-background-color: rgba(255, 255, 255, 0.015);
+    -fx-background-radius: 0 0 14 14;
+}
+
+.toast-stack {
+    -fx-spacing: 10;
+    -fx-padding: 20;
+    -fx-alignment: bottom-right;
+}
+
+.toast {
+    -fx-background-color: #18181b;
+    -fx-border-color: -cf-border-strong;
+    -fx-background-radius: 10;
+    -fx-border-radius: 10;
+    -fx-padding: 12 14 12 12;
+    -fx-spacing: 10;
+    -fx-alignment: top-left;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.55), 26, 0, 0, 8);
+    -fx-min-width: 320;
+    -fx-max-width: 380;
+}
+
+.toast-title {
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 13px;
+}
+
+.toast-message {
+    -fx-font-size: 12.5px;
+    -fx-text-fill: -cf-text-2;
+}
+
+/* ============================================================ empty state */
+
+.empty-state {
+    -fx-alignment: center;
+    -fx-spacing: 8;
+    -fx-padding: 34 20 34 20;
+}
+
+.empty-icon {
+    -fx-background-color: -cf-surface-3;
+    -fx-border-color: -cf-border;
+    -fx-background-radius: 12;
+    -fx-border-radius: 12;
+    -fx-min-width: 44;
+    -fx-min-height: 44;
+    -fx-max-width: 44;
+    -fx-max-height: 44;
+    -fx-alignment: center;
+}
+
+.empty-title {
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 14px;
+}
+
+.empty-message {
+    -fx-font-size: 12.5px;
+    -fx-text-fill: -cf-muted;
+    -fx-text-alignment: center;
+}
+
+/* ============================================================ charts */
+
+.chart-bar {
+    -fx-background-color: linear-gradient(to top, rgba(96, 165, 250, 0.55), rgba(96, 165, 250, 0.9));
+    -fx-background-radius: 4 4 1 1;
+}
+
+.chart-bar:hover {
+    -fx-background-color: linear-gradient(to top, rgba(147, 197, 253, 0.7), #93c5fd);
+}
+
+.chart-bar.violet {
+    -fx-background-color: linear-gradient(to top, rgba(167, 139, 250, 0.55), rgba(167, 139, 250, 0.9));
+}
+
+.chart-bar.emerald {
+    -fx-background-color: linear-gradient(to top, rgba(52, 211, 153, 0.5), rgba(52, 211, 153, 0.9));
+}
+
+.chart-bar.today {
+    -fx-background-color: linear-gradient(to top, rgba(250, 250, 250, 0.6), #fafafa);
+}
+
+.chart-grid-line {
+    -fx-background-color: rgba(255, 255, 255, 0.05);
+}
+
+.chart-axis-label {
+    -fx-font-size: 10.5px;
+    -fx-text-fill: -cf-muted;
+}
+
+.progress-track {
+    -fx-background-color: rgba(255, 255, 255, 0.07);
+    -fx-background-radius: 99;
+}
+
+.progress-fill {
+    -fx-background-color: -cf-blue;
+    -fx-background-radius: 99;
+}
+
+.progress-fill.emerald { -fx-background-color: -cf-emerald; }
+.progress-fill.amber { -fx-background-color: -cf-amber; }
+.progress-fill.rose { -fx-background-color: -cf-rose; }
+.progress-fill.violet { -fx-background-color: -cf-violet; }
+
+/* ============================================================ slots */
+
+.slot {
+    -fx-background-color: -cf-surface;
+    -fx-border-color: -cf-border-strong;
+    -fx-background-radius: 7;
+    -fx-border-radius: 7;
+    -fx-padding: 6 10 6 10;
+    -fx-font-family: "Inter Medium";
+    -fx-font-size: 12px;
+    -fx-text-fill: -cf-text;
+    -fx-cursor: hand;
+    -fx-min-width: 64;
+    -fx-alignment: center;
+}
+
+.slot:hover {
+    -fx-background-color: -cf-surface-3;
+    -fx-border-color: rgba(255, 255, 255, 0.3);
+}
+
+.slot.selected {
+    -fx-background-color: #fafafa;
+    -fx-text-fill: #09090b;
+    -fx-border-color: #fafafa;
+}
+
+.slot.taken {
+    -fx-background-color: -cf-rose-fill;
+    -fx-border-color: -cf-rose-border;
+    -fx-text-fill: -cf-rose;
+    -fx-cursor: default;
+    -fx-opacity: 0.8;
+}
+
+.slot.past {
+    -fx-background-color: transparent;
+    -fx-border-color: -cf-border;
+    -fx-text-fill: #52525b;
+    -fx-cursor: default;
+}
+
+/* ============================================================ login */
+
+.login-root {
+    -fx-background-color: -cf-canvas;
+}
+
+.login-hero {
+    -fx-background-color:
+        radial-gradient(center 20% 10%, radius 70%, rgba(59, 130, 246, 0.20), transparent),
+        radial-gradient(center 90% 90%, radius 60%, rgba(139, 92, 246, 0.18), transparent),
+        -cf-sidebar;
+    -fx-border-color: transparent -cf-border transparent transparent;
+    -fx-border-width: 0 1 0 0;
+    -fx-padding: 40 48 40 48;
+    -fx-spacing: 22;
+}
+
+.hero-title {
+    -fx-font-family: "Inter";
+    -fx-font-weight: bold;
+    -fx-font-size: 34px;
+    -fx-text-fill: -cf-text;
+}
+
+.hero-text {
+    -fx-font-size: 14px;
+    -fx-text-fill: -cf-text-2;
+}
+
+.feature-row {
+    -fx-spacing: 12;
+    -fx-alignment: center-left;
+}
+
+.login-card {
+    -fx-background-color: -cf-surface;
+    -fx-border-color: -cf-border;
+    -fx-background-radius: 14;
+    -fx-border-radius: 14;
+    -fx-padding: 28;
+    -fx-spacing: 16;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 40, 0, 0, 14);
+}
+
+.demo-account {
+    -fx-background-color: -cf-surface-2;
+    -fx-border-color: -cf-border;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-padding: 8 10 8 10;
+    -fx-spacing: 10;
+    -fx-alignment: center-left;
+    -fx-cursor: hand;
+}
+
+.demo-account:hover {
+    -fx-background-color: -cf-surface-3;
+    -fx-border-color: -cf-border-strong;
+}
+
+/* ============================================================ misc */
+
+.divider {
+    -fx-background-color: -cf-border;
+    -fx-min-height: 1;
+    -fx-max-height: 1;
+}
+
+.vitals-box {
+    -fx-background-color: -cf-surface-2;
+    -fx-border-color: -cf-border;
+    -fx-background-radius: 9;
+    -fx-border-radius: 9;
+    -fx-padding: 10 12 10 12;
+    -fx-spacing: 6;
+}
+
+.token-big {
+    -fx-font-family: "Inter";
+    -fx-font-weight: bold;
+    -fx-font-size: 34px;
+    -fx-text-fill: -cf-text;
+}
+
+.token-cell {
+    -fx-font-family: "Inter SemiBold";
+    -fx-font-size: 13px;
+}
+
+.now-serving {
+    -fx-background-color:
+        linear-gradient(to bottom right, rgba(59, 130, 246, 0.14), rgba(139, 92, 246, 0.06) 70%),
+        -cf-surface;
+    -fx-border-color: rgba(96, 165, 250, 0.25);
+    -fx-border-radius: 12;
+    -fx-background-radius: 12;
+    -fx-padding: 18 20 18 20;
+    -fx-spacing: 16;
+    -fx-alignment: center-left;
+}
+
+.pulse-dot {
+    -fx-fill: -cf-emerald;
+}
+
+.strategy-option {
+    -fx-background-color: -cf-surface-2;
+    -fx-border-color: -cf-border;
+    -fx-background-radius: 9;
+    -fx-border-radius: 9;
+    -fx-padding: 12 14 12 14;
+    -fx-spacing: 4;
+    -fx-cursor: hand;
+}
+
+.strategy-option.selected {
+    -fx-border-color: rgba(255, 255, 255, 0.45);
+    -fx-background-color: -cf-surface-3;
+}
+
+.breakdown-row {
+    -fx-padding: 6 0 6 0;
+    -fx-alignment: center-left;
+}
+
+.breakdown-total {
+    -fx-border-color: -cf-border transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+    -fx-padding: 10 0 0 0;
+}
