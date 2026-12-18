@@ -1,0 +1,73 @@
+%% CareFlow - State Diagram #2: Prescription & Invoice lifecycles
+%% PrescriptionStatus is stored and recomputed by Prescription.recordDispensed()/reject().
+%% InvoiceState is never stored: Invoice.getState() derives it from getTotal() (Decorator chain)
+%% and getAmountPaid(): balance == 0 -> PAID, amountPaid > 0 -> PARTIALLY_PAID, else UNPAID.
+stateDiagram-v2
+    direction TB
+
+    state "Prescription Lifecycle" as PrescriptionLifecycle {
+        direction TB
+        [*] --> PENDING : ConsultationService.record() [draft.prescription() not empty] / Prescription.Builder.build()
+
+        PENDING --> PENDING : dispense() refused [!medication.hasStock(requested), e.g. stockQuantity == 0] / Result.fail + rollback
+        PENDING --> PARTIALLY_DISPENSED : dispense(quantities) [some dispensedQuantity > 0 and not every item isFullyDispensed()]
+        PENDING --> DISPENSED : dispense(quantities) [every item isFullyDispensed()]
+        PENDING --> REJECTED : reject(reason) [isOpen() and reason not blank]
+
+        PARTIALLY_DISPENSED --> PARTIALLY_DISPENSED : dispense(quantities) [some remainingQuantity() still > 0]
+        PARTIALLY_DISPENSED --> DISPENSED : dispense(quantities) [every remainingQuantity() == 0]
+        PARTIALLY_DISPENSED --> REJECTED : reject(reason) [isOpen() and reason not blank]
+
+        DISPENSED --> [*]
+        REJECTED --> [*]
+
+        PENDING : PENDING
+        PENDING : isOpen() = true
+        PARTIALLY_DISPENSED : PARTIALLY_DISPENSED
+        PARTIALLY_DISPENSED : isOpen() = true
+        DISPENSED : DISPENSED
+        DISPENSED : isOpen() = false
+        REJECTED : REJECTED
+        REJECTED : isOpen() = false, rejectionReason set
+    }
+
+    state "Invoice Lifecycle" as InvoiceLifecycle {
+        direction TB
+        [*] --> UNPAID : BillingService.issue() or createManual() [lines not empty, getTotal() > 0]
+        [*] --> PAID : BillingService.issue() [getTotal() == 0, e.g. zero consultation fee]
+
+        UNPAID --> UNPAID : applyDiscount() / applyInsurance() [new getTotal() > 0]
+        UNPAID --> PARTIALLY_PAID : recordPayment(amount) [0 < amount < getBalance()] / addPayment(Payment)
+        UNPAID --> PAID : recordPayment(amount) [amount == getBalance()] / addPayment(Payment)
+        UNPAID --> PAID : applyDiscount() / applyInsurance() [new getTotal() == 0, e.g. 100% coverage]
+
+        PARTIALLY_PAID --> PARTIALLY_PAID : recordPayment(amount) [amountPaid + amount < getTotal()]
+        PARTIALLY_PAID --> PAID : recordPayment(amount) [amount == getBalance()]
+        PARTIALLY_PAID --> PAID : applyDiscount() / applyInsurance() [new getTotal() == amountPaid]
+
+        PAID --> PARTIALLY_PAID : applyDiscount() / applyInsurance() lowered [new getTotal() > amountPaid > 0]
+
+        UNPAID : UNPAID
+        UNPAID : amountPaid == 0, balance > 0
+        PARTIALLY_PAID : PARTIALLY_PAID
+        PARTIALLY_PAID : 0 < amountPaid < getTotal()
+        PAID : PAID
+        PAID : getBalance() == 0
+    }
+
+    note right of PrescriptionLifecycle
+        Refused requests leave the status unchanged:
+        quantity > remainingQuantity(), unknown line,
+        all quantities 0, or a closed prescription.
+        A partial dispense keeps the prescription open
+        in PharmacyService.pending() until restocked.
+    end note
+
+    note right of InvoiceLifecycle
+        recordPayment() refuses: state == PAID,
+        amount <= 0, amount > getBalance(),
+        more than 2 decimals, or no PaymentMethod.
+        applyDiscount()/applyInsurance() refuse a new
+        getTotal() below getAmountPaid() and any
+        percentage outside 0..100.
+    end note
