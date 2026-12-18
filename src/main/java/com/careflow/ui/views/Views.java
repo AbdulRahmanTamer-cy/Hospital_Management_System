@@ -17,6 +17,7 @@ public final class Views {
     public static View create(Page page, ViewContext ctx) {
         return switch (page) {
             case OVERVIEW -> new DashboardView(ctx);
+            case PATIENTS -> new PatientsView(ctx);
             default -> new PlaceholderView(ctx, page);
         };
     }

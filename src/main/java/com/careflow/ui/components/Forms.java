@@ -3,6 +3,7 @@ package com.careflow.ui.components;
 import com.careflow.ui.Ui;
 import javafx.scene.Node;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.DatePicker;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.TextField;
@@ -14,6 +15,7 @@ import javafx.scene.layout.VBox;
 import javafx.util.Callback;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 
@@ -92,6 +94,24 @@ public final class Forms {
     public static Integer integerValue(TextField field) {
         String text = field.getText() == null ? "" : field.getText().trim();
         return text.isEmpty() ? null : Integer.parseInt(text);
+    }
+
+    /**
+     * The date in a date picker, including a date the user typed but did not confirm with Enter.
+     * Returns {@code null} when the text is empty or not a valid date.
+     */
+    public static LocalDate dateValue(DatePicker picker) {
+        String typed = picker.getEditor().getText();
+        if (typed == null || typed.isBlank()) {
+            return null;
+        }
+        try {
+            LocalDate parsed = picker.getConverter().fromString(typed.trim());
+            picker.setValue(parsed);
+            return parsed;
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     /** Combo box whose items are displayed with {@code toText}. */

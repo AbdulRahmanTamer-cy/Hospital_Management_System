@@ -89,6 +89,11 @@ public final class AppShell implements Navigator {
         return root;
     }
 
+    /** The context handed to views; exposed for developer tooling. */
+    ViewContext context() {
+        return ctx;
+    }
+
     public Overlay overlay() {
         return overlay;
     }

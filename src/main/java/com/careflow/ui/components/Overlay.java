@@ -8,6 +8,7 @@ import javafx.animation.ScaleTransition;
 import javafx.animation.SequentialTransition;
 import javafx.animation.TranslateTransition;
 import javafx.application.Platform;
+import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -15,6 +16,7 @@ import javafx.scene.control.TextInputControl;
 import javafx.scene.effect.GaussianBlur;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.util.Duration;
@@ -65,7 +67,9 @@ public final class Overlay {
         StackPane scrim = new StackPane(dialog);
         scrim.getStyleClass().add("modal-scrim");
         scrim.setAlignment(Pos.CENTER);
-        dialog.maxHeightProperty().bind(host.heightProperty().multiply(0.9));
+        // Size to content, but never taller than the window (the body then scrolls).
+        dialog.setMaxHeight(Region.USE_PREF_SIZE);
+        scrim.setPadding(new Insets(32));
         scrim.setOnMouseClicked(e -> {
             if (e.getTarget() == scrim && dialog.isDismissable()) {
                 close(dialog, scrim);
@@ -100,7 +104,6 @@ public final class Overlay {
         if (!layers.remove(scrim)) {
             return;
         }
-        dialog.maxHeightProperty().unbind();
         host.getChildren().remove(scrim);
         if (layers.isEmpty()) {
             content.setEffect(null);

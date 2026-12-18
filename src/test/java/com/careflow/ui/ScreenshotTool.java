@@ -22,7 +22,7 @@ import java.util.Deque;
  * java -Dcareflow.data=/tmp/cf ScreenshotTool &lt;username&gt; &lt;password&gt; &lt;outDir&gt; OVERVIEW QUEUE ...
  * </pre>
  * Use {@code login} as a page name to capture the sign-in screen and {@code patient:P-1001} to
- * capture a patient file.
+ * capture a patient file, {@code book:P-1001} for the booking dialog.
  */
 public final class ScreenshotTool {
 
@@ -66,6 +66,13 @@ public final class ScreenshotTool {
             String name = full ? page.substring(0, page.length() - 5) : page;
             if (name.startsWith("patient:")) {
                 app.shell().openPatient(name.substring("patient:".length()));
+            } else if (name.equals("reschedule")) {
+                var ctx = app.shell().context();
+                ctx.app().appointments().between(ctx.today().plusDays(1), ctx.today().plusDays(7)).stream()
+                        .findFirst()
+                        .ifPresent(a -> com.careflow.ui.views.BookingDialog.reschedule(ctx, a));
+            } else if (name.startsWith("book:")) {
+                com.careflow.ui.views.BookingDialog.book(app.shell().context(), name.substring("book:".length()));
             } else {
                 app.shell().go(Page.valueOf(name));
             }
