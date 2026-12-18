@@ -25,6 +25,7 @@ public final class Views {
             case CONSULTATION -> new ConsultationView(ctx);
             case PHARMACY -> new PharmacyView(ctx);
             case BILLING -> new BillingView(ctx);
+            case REPORTS -> new ReportsView(ctx);
             default -> new PlaceholderView(ctx, page);
         };
     }
