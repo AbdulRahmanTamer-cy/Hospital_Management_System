@@ -1,0 +1,93 @@
+%% CareFlow - Sequence Diagram #1: Appointment booking & validation
+%% Traces BookingDialog -> ViewContext.submit -> HospitalFacade.bookAppointment ->
+%% SnapshotTransactionManager.inTransaction -> AppointmentService.book -> JsonFileRepository.
+sequenceDiagram
+    autonumber
+    actor R as Receptionist
+    participant BD as BookingDialog (UI)
+    participant VC as ViewContext
+    participant HF as HospitalFacade
+    participant TX as SnapshotTransactionManager
+    participant AS as AppointmentService
+    participant AG as AuthService<br/>(AccessGuard)
+    participant RO as ReadOnlyRepository<br/>(patients, doctors, departments)
+    participant AR as JsonFileRepository<br/>(appointments)
+    participant FS as appointments.json (disk)
+    participant AL as ActivityLog
+    participant EB as EventBus
+    participant OV as Open views (Observers)
+
+    R->>BD: choose patient, doctor and date
+    BD->>AS: slots(doctorId, date)
+    AS->>RO: doctors.findById(doctorId)
+    AS->>AR: findWhere(same doctor and date)
+    AS-->>BD: List of TimeSlot (free / taken / past)
+    R->>BD: pick a free slot and press "Book"
+    BD->>VC: submit(dialog, operation, "Appointment booked", ...)
+    VC->>HF: bookAppointment(patientId, doctorId, date, start, reason)
+    HF->>TX: inTransaction(work)
+    loop every participant (all 13 InMemoryRepository instances)
+        TX->>AR: snapshot()
+        AR-->>TX: copy of rows map
+    end
+    TX->>AS: work.get() calls book(patientId, doctorId, date, start, reason)
+    AS->>AG: require(Permission.MANAGE_APPOINTMENTS)
+
+    alt current user lacks MANAGE_APPOINTMENTS
+        AG--xAS: throw AccessDeniedException
+        AS--xTX: exception propagates
+        TX->>AR: rollback(snapshots) calls restore(snapshot)
+        TX--xVC: rethrow AccessDeniedException
+        VC->>BD: overlay.error("Not allowed", message)
+    else permission granted
+        AS->>RO: patients.findById(patientId)
+        AS->>AS: bookableDoctor(doctorId)
+        AS->>RO: doctors.findById(doctorId)
+        AS->>RO: departments.findById(doctor.departmentId)
+        AS->>AS: checkSlot(doctor, patientId, date, start, ignoreId = null)
+        AS->>AS: doctor.hoursOn(date) and WorkingHours.covers(start, end)
+        AS->>AR: findAll() to test overlaps(date, start, end) for doctor and patient
+
+        alt patient not found
+            AS-->>TX: Result.fail("No patient with ID {patientId} exists. Register the patient first.")
+        else doctor inactive [doctor.isActive() == false]
+            AS-->>TX: Result.fail("{doctorName} is inactive and cannot take new appointments.")
+        else department closed [department.isActive() == false]
+            AS-->>TX: Result.fail("{doctorName}'s department is closed.")
+        else slot in the past [date + start before now(clock)]
+            AS-->>TX: Result.fail("Appointments cannot be booked in the past.")
+        else outside working hours [hoursOn(date) empty or covers(start, end) false]
+            AS-->>TX: Result.fail("{start} is outside {doctorName}'s working hours ({from}-{to}).")
+        else not on the slot grid [minutes from day start % slotMinutes != 0]
+            AS-->>TX: Result.fail("Appointments with {doctorName} start every {slotMinutes} minutes. Pick one of the listed slots.")
+        else conflicting slot [doctorBusy or patientBusy, status.occupiesSlot()]
+            AS-->>TX: Result.fail("That slot is already booked..." or "The patient already has another appointment at that time.")
+        else all checks pass
+            AS->>AS: IdGenerator.next("APT-", 10001, appointments.ids(), 5)
+            AS->>AS: new Appointment(id, patientId, doctorId, date, start, end, reason, now) with status BOOKED
+            AS->>AR: save(appointment)
+            AR->>AR: rows.put(id, codec.toTree(appointment))
+            AR->>FS: persist() writes appointments.json.tmp
+            AR->>FS: Files.move(tmp, appointments.json, ATOMIC_MOVE)
+            AS->>AL: record(ActivityCategory.APPOINTMENT, "Booked {patient} with {doctor} on {day} at {time}")
+            AL->>EB: publish(EventTopic.ACTIVITY, message)
+            AS->>EB: publish(EventTopic.APPOINTMENTS, "Appointment booked")
+            EB-)OV: onEvent(event) via FxEvents, then View.requestRefresh()
+            AS-->>TX: Result.ok(appointment)
+        end
+
+        alt result.isFailure()
+            loop every participant
+                TX->>AR: restore(snapshot) and persist()
+            end
+            TX-->>HF: Result.fail(message)
+            HF-->>VC: Result.fail(message)
+            VC->>BD: dialog.showError(message), dialog stays open
+            BD-->>R: shows the reason, receptionist picks another slot
+        else result.isOk()
+            TX-->>HF: Result.ok(appointment)
+            HF-->>VC: Result.ok(appointment)
+            VC->>BD: dialog.close()
+            VC-->>R: overlay.success("Appointment booked", patient, doctor, date and time)
+        end
+    end
