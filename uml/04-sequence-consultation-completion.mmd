@@ -1,0 +1,116 @@
+%% CareFlow - Sequence Diagram #2: Consultation completion
+%% HospitalFacade.completeConsultation runs consultation, prescription, appointment, queue token,
+%% invoice and activity entry in ONE snapshot transaction, then the EventBus refreshes the UI.
+sequenceDiagram
+    autonumber
+    actor D as Doctor
+    participant CV as ConsultationView (UI)
+    participant VC as ViewContext
+    participant HF as HospitalFacade
+    participant TX as SnapshotTransactionManager
+    participant AS as AppointmentService
+    participant AP as Appointment
+    participant ST as InProgressState
+    participant CS as ConsultationService
+    participant QS as QueueService
+    participant DS as DoctorService
+    participant BS as BillingService
+    participant AL as ActivityLog
+    participant RP as JsonFileRepository<br/>(consultations, prescriptions,<br/>appointments, queue, invoices)
+    participant EB as EventBus
+    participant UI as DashboardView / QueueView /<br/>PharmacyView / AppShell
+
+    D->>CV: enter symptoms, vitals, diagnosis, notes,<br/>tests and prescription lines, press "Complete"
+    CV->>CV: form.draft() builds ConsultationDraft
+    CV->>VC: attempt(() -> hospital().completeConsultation(...))
+    VC->>HF: completeConsultation(appointmentId, draft)
+    HF->>TX: inTransaction(work)
+    TX->>RP: snapshot() on all 13 repositories
+    TX->>HF: work.get()
+    HF->>AS: find(appointmentId)
+    AS-->>HF: Optional of Appointment
+
+    alt appointment missing or status != IN_PROGRESS
+        HF-->>TX: Result.fail("Start the consultation before completing it.")
+    else appointment is IN_PROGRESS
+        HF->>CS: record(appointmentId, patientId, doctorId, draft)
+        CS->>CS: access.require(CONDUCT_CONSULTATION), patients.findById(patientId)
+        CS->>CS: validate(draft, patient): diagnosis, vitals ranges,<br/>MedicalTest.byName(test), dosage/frequency/quantity, allergies
+
+        alt Validation.hasErrors()
+            CS-->>HF: v.toFailure() (every message joined by new lines)
+            HF-->>TX: recorded.castFailure()
+        else draft is valid
+            CS->>CS: IdGenerator.next("C-", 5001, ...)
+            opt draft.prescription() not empty
+                CS->>CS: Prescription.builder(RX id, patientId, doctorId)<br/>.consultation().notes().createdAt()
+                CS->>CS: builder.item(new PrescriptionItem(...)) per line, build() with status PENDING
+            end
+            CS->>CS: Consultation.builder(id, appointmentId, patientId, doctorId)<br/>.symptoms().vitals().diagnosis().notes().requestTests()<br/>.prescription(rxId).completedAt(now).build()
+            opt prescription != null
+                CS->>RP: prescriptions.save(prescription)
+                CS->>EB: publish(PHARMACY, "New prescription RX-...")
+            end
+            CS->>RP: consultations.save(consultation)
+            CS->>EB: publish(CLINICAL, "Consultation recorded")
+            CS-->>HF: Result.ok(Outcome(consultation, prescription))
+
+            HF->>AS: complete(appointmentId)
+            AS->>AS: access.require(CONDUCT_CONSULTATION), transition(...)
+            AS->>AP: complete(now)
+            AP->>ST: state().complete()  (AppointmentStates.of(IN_PROGRESS))
+            ST-->>AP: Result.ok(COMPLETED)
+            AP->>AP: moveTo(...) sets status = COMPLETED, completedAt = now
+            AS->>RP: appointments.save(appointment)
+            AS->>EB: publish(APPOINTMENTS, "Appointment completed")
+            AS-->>HF: Result.ok(appointment)
+
+            HF->>QS: forAppointment(appointmentId) filtered by status.isActive()
+            opt active queue token exists
+                HF->>QS: close(tokenId, QueueStatus.DONE)
+                QS->>QS: token.finish(DONE, now)
+                QS->>RP: tokens.save(token)
+                QS->>EB: publish(QUEUE, "A-0nn left the queue")
+            end
+
+            HF->>DS: find(doctorId)
+            HF->>HF: InvoiceLine(CONSULTATION, "Consultation - doctor", 1, consultationFee)<br/>+ InvoiceLine(TEST, test, 1, MedicalTest price) per requested test
+            HF->>BS: issue(patientId, "Visit with doctor", consultationId, lines)
+            BS->>BS: patients.existsById, drop quantity 0 lines, reject negative prices
+            BS->>BS: Invoice.builder(INV id, patientId).title().consultation().lines().createdAt().build()
+            BS->>RP: invoices.save(invoice)  (state UNPAID: amountPaid == 0)
+            BS->>EB: publish(BILLING, "Invoice INV-... issued")
+            BS-->>HF: Result.ok(invoice)
+
+            HF->>AL: record(CLINICAL, "doctor completed a consultation with patient - diagnosis")
+            AL->>RP: activity entries.save(ActivityEntry)
+            AL->>EB: publish(ACTIVITY, message)
+            HF-->>TX: Result.ok(CompletedVisit(consultation, prescription, invoice))
+        end
+    end
+
+    alt result.isFailure() or StorageException thrown
+        TX->>RP: rollback(snapshots): restore(snapshot) on every repository
+        TX-->>HF: Result.fail(message)
+        HF-->>VC: Result.fail(message)
+        VC-->>CV: Optional of failed Result
+        CV-->>D: error lines shown under the form, nothing saved
+    else result.isOk()
+        TX-->>HF: Result.ok(CompletedVisit)
+        HF-->>VC: Result.ok(CompletedVisit)
+        VC-->>CV: Optional of Result
+        CV-->>D: overlay().success("Visit with patient completed",<br/>"Invoice INV-... issued ... Prescription RX-... sent to the pharmacy.")
+        CV->>CV: requestRefresh()
+    end
+
+    Note over EB,UI: Observer broadcast: each publish() loops over Subscriptions whose topics match.<br/>FxEvents wraps listeners with Platform.runLater, so views refresh after the transaction returns,<br/>and View.requestRefresh() coalesces the burst of events into one refresh per view.
+    par dashboard
+        EB-)UI: onEvent(ACTIVITY / APPOINTMENTS / QUEUE / BILLING / PHARMACY)
+        UI->>UI: DashboardView.refresh() calls reports().dashboard()
+    and sidebar badges
+        EB-)UI: onEvent(QUEUE / PHARMACY)
+        UI->>UI: AppShell.updateBadges() calls queue().waiting(doctorId)
+    and pharmacy and queue screens
+        EB-)UI: onEvent(PHARMACY), onEvent(QUEUE)
+        UI->>UI: PharmacyView / QueueView refresh()
+    end
