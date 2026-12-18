@@ -1,0 +1,19 @@
+# Build output
+target/
+
+# IDE
+.idea/
+*.iml
+.classpath
+.project
+.settings/
+.factorypath
+nbproject/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Local runtime data (the app stores its JSON files under ~/.careflow by default)
+data/
+*.log
