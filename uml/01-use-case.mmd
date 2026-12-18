@@ -1,0 +1,163 @@
+%% CareFlow - UML Use Case Diagram (rendered as a Mermaid flowchart)
+%% Actors map 1:1 to com.careflow.enums.Role; every association below is backed by a
+%% Permission granted in the matching User subclass (AdministratorUser, ReceptionistUser, ...).
+flowchart LR
+    ADM["«actor»<br/>Administrator"]
+    REC["«actor»<br/>Receptionist"]
+    DOC["«actor»<br/>Doctor"]
+    PHA["«actor»<br/>Pharmacist"]
+    ACC["«actor»<br/>Accountant"]
+
+    subgraph CareFlow["CareFlow Smart Hospital System"]
+        direction TB
+
+        subgraph ACCESS["Access Control"]
+            UC_LOGIN(["Sign in<br/>(AuthService.login)"])
+            UC_CRED(["Verify credentials<br/>(PasswordHasher.matches)"])
+            UC_PERM(["Check role permission<br/>(AccessGuard.require)"])
+        end
+
+        subgraph PM["Patient Management"]
+            UC_REG(["Register patient"])
+            UC_VALP(["Validate details &<br/>detect duplicates"])
+            UC_UPD(["Update patient details"])
+            UC_SEARCH(["Search patients<br/>(name / ID / phone)"])
+            UC_FILE(["View patient file"])
+        end
+
+        subgraph DD["Doctor / Department Management & Administration"]
+            UC_DEPT(["Manage departments<br/>(add / edit / open / close)"])
+            UC_DOCS(["Manage doctors &<br/>working schedules"])
+            UC_USERS(["Manage user accounts<br/>(create / deactivate / reset password)"])
+            UC_SET(["Configure settings<br/>(queue strategy, max missed calls)"])
+        end
+
+        subgraph AS["Appointment Scheduling"]
+            UC_BOOK(["Book appointment"])
+            UC_SLOT(["Validate slot<br/>(doctor active, department open,<br/>working hours, no conflict)"])
+            UC_RESCH(["Reschedule appointment"])
+            UC_CANCEL(["Cancel appointment"])
+            UC_NOSHOW(["Mark appointment no-show"])
+        end
+
+        subgraph CQ["Check-In & Queue"]
+            UC_CHECKIN(["Check in patient<br/>(with priority)"])
+            UC_TOKEN(["Issue queue token"])
+            UC_PRIO(["Change queue priority"])
+            UC_CALL(["Call next patient"])
+            UC_ORDER(["Order queue by<br/>active strategy"])
+            UC_NORESP(["Mark patient<br/>not responding"])
+        end
+
+        subgraph MC["Medical Consultation"]
+            UC_START(["Start consultation"])
+            UC_COMPLETE(["Complete consultation<br/>(symptoms, vitals, diagnosis, notes)"])
+            UC_TESTS(["Request medical tests"])
+            UC_RX(["Write prescription"])
+            UC_ALLERGY(["Check patient allergies"])
+            UC_VISITINV(["Issue visit invoice"])
+        end
+
+        subgraph PP["Prescription & Pharmacy"]
+            UC_DISP(["Dispense prescription"])
+            UC_STOCK(["Verify stock availability"])
+            UC_PARTIAL(["Dispense partially"])
+            UC_PHINV(["Issue pharmacy invoice"])
+            UC_REJECT(["Reject prescription"])
+            UC_INV(["Manage medication inventory"])
+            UC_RESTOCK(["Restock medication"])
+        end
+
+        subgraph BP["Billing & Payments"]
+            UC_PAY(["Record payment"])
+            UC_PARTPAY(["Accept partial payment"])
+            UC_ADJUST(["Adjust invoice<br/>(discount / insurance)"])
+            UC_MANUAL(["Create manual invoice"])
+        end
+
+        subgraph RD["Reports & Dashboard"]
+            UC_DASH(["View live dashboard"])
+            UC_REPORTS(["View period reports"])
+            UC_CSV(["Export report CSV"])
+        end
+    end
+
+    %% ---------------- actor associations (left side)
+    ADM --- UC_LOGIN
+    ADM --- UC_DASH
+    ADM --- UC_SEARCH
+    ADM --- UC_DEPT
+    ADM --- UC_DOCS
+    ADM --- UC_USERS
+    ADM --- UC_SET
+    ADM --- UC_REPORTS
+
+    REC --- UC_LOGIN
+    REC --- UC_DASH
+    REC --- UC_REG
+    REC --- UC_UPD
+    REC --- UC_SEARCH
+    REC --- UC_BOOK
+    REC --- UC_RESCH
+    REC --- UC_CANCEL
+    REC --- UC_NOSHOW
+    REC --- UC_CHECKIN
+    REC --- UC_PRIO
+
+    DOC --- UC_LOGIN
+    DOC --- UC_DASH
+    DOC --- UC_SEARCH
+    DOC --- UC_FILE
+    DOC --- UC_CALL
+    DOC --- UC_START
+    DOC --- UC_COMPLETE
+
+    %% ---------------- actor associations (right side)
+    UC_LOGIN --- PHA
+    UC_DASH --- PHA
+    UC_DISP --- PHA
+    UC_REJECT --- PHA
+    UC_INV --- PHA
+    UC_RESTOCK --- PHA
+
+    UC_LOGIN --- ACC
+    UC_DASH --- ACC
+    UC_PAY --- ACC
+    UC_ADJUST --- ACC
+    UC_MANUAL --- ACC
+    UC_REPORTS --- ACC
+
+    %% ---------------- <<include>> (base always performs the included use case)
+    UC_LOGIN -. "#lt;#lt;include#gt;#gt;" .-> UC_CRED
+    UC_REG -. "#lt;#lt;include#gt;#gt;" .-> UC_VALP
+    UC_UPD -. "#lt;#lt;include#gt;#gt;" .-> UC_VALP
+    UC_BOOK -. "#lt;#lt;include#gt;#gt;" .-> UC_SLOT
+    UC_RESCH -. "#lt;#lt;include#gt;#gt;" .-> UC_SLOT
+    UC_CHECKIN -. "#lt;#lt;include#gt;#gt;" .-> UC_TOKEN
+    UC_CALL -. "#lt;#lt;include#gt;#gt;" .-> UC_ORDER
+    UC_COMPLETE -. "#lt;#lt;include#gt;#gt;" .-> UC_VISITINV
+    UC_RX -. "#lt;#lt;include#gt;#gt;" .-> UC_ALLERGY
+    UC_DISP -. "#lt;#lt;include#gt;#gt;" .-> UC_STOCK
+    UC_DISP -. "#lt;#lt;include#gt;#gt;" .-> UC_PHINV
+    UC_BOOK -. "#lt;#lt;include#gt;#gt;" .-> UC_PERM
+    UC_CHECKIN -. "#lt;#lt;include#gt;#gt;" .-> UC_PERM
+    UC_COMPLETE -. "#lt;#lt;include#gt;#gt;" .-> UC_PERM
+    UC_DISP -. "#lt;#lt;include#gt;#gt;" .-> UC_PERM
+    UC_PAY -. "#lt;#lt;include#gt;#gt;" .-> UC_PERM
+    UC_USERS -. "#lt;#lt;include#gt;#gt;" .-> UC_PERM
+
+    %% ---------------- <<extend>> (extension adds optional behaviour to the base)
+    UC_NORESP -. "#lt;#lt;extend#gt;#gt;" .-> UC_CALL
+    UC_TESTS -. "#lt;#lt;extend#gt;#gt;" .-> UC_COMPLETE
+    UC_RX -. "#lt;#lt;extend#gt;#gt;" .-> UC_COMPLETE
+    UC_PARTIAL -. "#lt;#lt;extend#gt;#gt;" .-> UC_DISP
+    UC_PARTPAY -. "#lt;#lt;extend#gt;#gt;" .-> UC_PAY
+    UC_CSV -. "#lt;#lt;extend#gt;#gt;" .-> UC_REPORTS
+    UC_FILE -. "#lt;#lt;extend#gt;#gt;" .-> UC_SEARCH
+
+    classDef actor fill:#1f2937,stroke:#93c5fd,stroke-width:2px,color:#f9fafb
+    classDef usecase fill:#eef2ff,stroke:#4f46e5,color:#111827
+    classDef shared fill:#fef3c7,stroke:#d97706,color:#111827
+    class ADM,REC,DOC,PHA,ACC actor
+    class UC_REG,UC_UPD,UC_SEARCH,UC_FILE,UC_DEPT,UC_DOCS,UC_USERS,UC_SET,UC_BOOK,UC_RESCH,UC_CANCEL,UC_NOSHOW,UC_CHECKIN,UC_PRIO,UC_CALL,UC_START,UC_COMPLETE,UC_DISP,UC_REJECT,UC_INV,UC_RESTOCK,UC_PAY,UC_ADJUST,UC_MANUAL,UC_DASH,UC_REPORTS,UC_LOGIN usecase
+    class UC_CRED,UC_PERM,UC_VALP,UC_SLOT,UC_TOKEN,UC_ORDER,UC_NORESP,UC_TESTS,UC_RX,UC_ALLERGY,UC_VISITINV,UC_STOCK,UC_PARTIAL,UC_PHINV,UC_PARTPAY,UC_CSV shared
