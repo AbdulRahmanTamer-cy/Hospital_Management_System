@@ -18,13 +18,14 @@ public final class Views {
         return switch (page) {
             case OVERVIEW -> new DashboardView(ctx);
             case PATIENTS -> new PatientsView(ctx);
+            case APPOINTMENTS -> new AppointmentsView(ctx);
             default -> new PlaceholderView(ctx, page);
         };
     }
 
     /** Receptionist shortcut: opens the check-in dialog from anywhere. */
     public static void quickCheckIn(ViewContext ctx) {
-        ctx.overlay().toast(Overlay.ToastKind.INFO, "Check-in", "Coming soon");
+        CheckInDialog.open(ctx, null);
     }
 
     /** Doctor shortcut: calls the next patient in their queue. */
