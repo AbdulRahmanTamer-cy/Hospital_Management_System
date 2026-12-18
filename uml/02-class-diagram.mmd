@@ -1,0 +1,827 @@
+%% CareFlow - Core System Class Diagram
+%% Namespaces are the real Java packages under com.careflow. Domain entities reference each
+%% other by id (e.g. Appointment.patientId), so those associations are labelled with the id field.
+%% Record components are private final fields with public accessors (stereotype <<record>>).
+classDiagram
+    direction TB
+
+    namespace common {
+        class Result~T~ {
+            -T value
+            -String error
+            +ok(T value)$ Result~T~
+            +fail(String error)$ Result~T~
+            +isOk() boolean
+            +isFailure() boolean
+            +value() T
+            +error() String
+            +castFailure() Result~U~
+            +map(Function~T,U~ mapper) Result~U~
+        }
+    }
+
+    namespace exception {
+        class CareFlowException {
+            +CareFlowException(String message)
+        }
+        class StorageException {
+            +StorageException(String message, Throwable cause)
+        }
+        class AccessDeniedException {
+            -Permission permission
+            +getPermission() Permission
+        }
+    }
+
+    namespace model {
+        class Identifiable {
+            <<interface>>
+            +getId() String
+        }
+        class User {
+            <<abstract>>
+            -String id
+            -String username
+            -String fullName
+            -String passwordHash
+            -String passwordSalt
+            -boolean active
+            +getRole()* Role
+            +getPermissions()* Set~Permission~
+            +can(Permission permission) boolean
+            +setPassword(String hash, String salt) void
+        }
+        class AdministratorUser {
+            -Set~Permission~ PERMISSIONS$
+            +getRole() Role
+        }
+        class ReceptionistUser {
+            -Set~Permission~ PERMISSIONS$
+            +getRole() Role
+        }
+        class DoctorUser {
+            -Set~Permission~ PERMISSIONS$
+            -String doctorId
+            +getRole() Role
+            +getDoctorId() String
+        }
+        class PharmacistUser {
+            -Set~Permission~ PERMISSIONS$
+            +getRole() Role
+        }
+        class AccountantUser {
+            -Set~Permission~ PERMISSIONS$
+            +getRole() Role
+        }
+        class Patient {
+            -String id
+            -String fullName
+            -String phone
+            -LocalDate dateOfBirth
+            -Gender gender
+            -String bloodType
+            -List~String~ allergies
+            -LocalDateTime registeredAt
+            +apply(PatientDetails details) void
+            +toDetails() PatientDetails
+            +hasAllergies() boolean
+            +getAge(LocalDate today) int
+        }
+        class Department {
+            -String id
+            -String name
+            -String description
+            -boolean active
+        }
+        class Doctor {
+            -String id
+            -String fullName
+            -String departmentId
+            -String specialty
+            -BigDecimal consultationFee
+            -int slotMinutes
+            -List~WorkingHours~ schedule
+            -boolean active
+            +hoursOn(LocalDate date) Optional~WorkingHours~
+            +worksDuring(LocalDate date, LocalTime start, LocalTime end) boolean
+        }
+        class WorkingHours {
+            <<record>>
+            -DayOfWeek day
+            -LocalTime start
+            -LocalTime end
+            +covers(LocalTime from, LocalTime to) boolean
+        }
+        class Appointment {
+            -String id
+            -String patientId
+            -String doctorId
+            -LocalDate date
+            -LocalTime startTime
+            -LocalTime endTime
+            -String reason
+            -AppointmentStatus status
+            -LocalDateTime checkedInAt
+            -LocalDateTime completedAt
+            -String cancellationReason
+            +state() AppointmentState
+            +checkIn(LocalDateTime at) Result~Void~
+            +start() Result~Void~
+            +complete(LocalDateTime at) Result~Void~
+            +cancel(String why) Result~Void~
+            +markNoShow() Result~Void~
+            +reschedule(LocalDate newDate, LocalTime newStart, LocalTime newEnd) Result~Void~
+            -moveTo(Result~AppointmentStatus~ transition) Result~Void~
+            +overlaps(LocalDate day, LocalTime from, LocalTime to) boolean
+        }
+        class QueueToken {
+            -String id
+            -String tokenNumber
+            -String appointmentId
+            -String patientId
+            -String doctorId
+            -QueuePriority priority
+            -QueueStatus status
+            -LocalDateTime checkedInAt
+            -LocalDateTime queuedAt
+            -LocalDateTime calledAt
+            -int missedCalls
+            +call(LocalDateTime at) void
+            +requeue(LocalDateTime at) void
+            +beginConsultation() void
+            +finish(QueueStatus finalStatus, LocalDateTime at) void
+            +waitedMinutes(LocalDateTime now) long
+        }
+        class Consultation {
+            -String id
+            -String appointmentId
+            -String patientId
+            -String doctorId
+            -LocalDateTime completedAt
+            -String symptoms
+            -VitalSigns vitals
+            -String diagnosis
+            -String notes
+            -List~String~ requestedTests
+            -String prescriptionId
+            +builder(String id, String appointmentId, String patientId, String doctorId)$ Builder
+        }
+        class ConsultationBuilder["Consultation.Builder"] {
+            +vitals(VitalSigns vitals) Builder
+            +diagnosis(String diagnosis) Builder
+            +requestTests(List~String~ testNames) Builder
+            +prescription(String prescriptionId) Builder
+            +build() Consultation
+        }
+        class VitalSigns {
+            <<record>>
+            -String bloodPressure
+            -Integer heartRate
+            -Double temperature
+            -Integer oxygenSaturation
+            +none()$ VitalSigns
+            +isEmpty() boolean
+        }
+        class Prescription {
+            -String id
+            -String consultationId
+            -String patientId
+            -String doctorId
+            -LocalDateTime createdAt
+            -List~PrescriptionItem~ items
+            -PrescriptionStatus status
+            -String rejectionReason
+            +builder(String id, String patientId, String doctorId)$ Builder
+            +recordDispensed(int index, int amount) void
+            +reject(String reason) void
+        }
+        class PrescriptionBuilder["Prescription.Builder"] {
+            +consultation(String consultationId) Builder
+            +item(PrescriptionItem item) Builder
+            +notes(String notes) Builder
+            +build() Prescription
+        }
+        class PrescriptionItem {
+            -String medicationId
+            -String medicationName
+            -String dosage
+            -String frequency
+            -int durationDays
+            -int quantity
+            -int dispensedQuantity
+            +remainingQuantity() int
+            +isFullyDispensed() boolean
+            ~recordDispensed(int amount) void
+        }
+        class Medication {
+            -String id
+            -String name
+            -String form
+            -String strength
+            -int stockQuantity
+            -int reorderThreshold
+            -BigDecimal unitPrice
+            +getStockStatus() StockStatus
+            +hasStock(int quantity) boolean
+            +removeStock(int quantity) void
+            +addStock(int quantity) void
+        }
+        class DispenseRecord {
+            <<record>>
+            -String id
+            -String prescriptionId
+            -String medicationId
+            -int quantity
+            -BigDecimal unitPrice
+            -String dispensedBy
+            -LocalDateTime dispensedAt
+            +lineTotal() BigDecimal
+        }
+        class Invoice {
+            -String id
+            -String patientId
+            -String consultationId
+            -String title
+            -List~InvoiceLine~ lines
+            -BigDecimal discountPercent
+            -BigDecimal insuranceCoveragePercent
+            -String insuranceProvider
+            -List~Payment~ payments
+            +builder(String id, String patientId)$ Builder
+            +charge() InvoiceCharge
+            +getTotal() BigDecimal
+            +getAmountPaid() BigDecimal
+            +getBalance() BigDecimal
+            +getState() InvoiceState
+            +addPayment(Payment payment) void
+            +setDiscountPercent(BigDecimal discountPercent) void
+            +setInsurance(BigDecimal coveragePercent, String provider) void
+        }
+        class InvoiceBuilder["Invoice.Builder"] {
+            +title(String title) Builder
+            +consultation(String consultationId) Builder
+            +lines(List~InvoiceLine~ lines) Builder
+            +build() Invoice
+        }
+        class InvoiceLine {
+            <<record>>
+            -LineItemType type
+            -String description
+            -int quantity
+            -BigDecimal unitPrice
+            +total() BigDecimal
+        }
+        class Payment {
+            <<record>>
+            -String id
+            -BigDecimal amount
+            -PaymentMethod method
+            -LocalDateTime paidAt
+            -String recordedBy
+            -String reference
+        }
+    }
+
+    namespace enums {
+        class Role {
+            <<enumeration>>
+            ADMINISTRATOR
+            RECEPTIONIST
+            DOCTOR
+            PHARMACIST
+            ACCOUNTANT
+        }
+        class Permission {
+            <<enumeration>>
+            VIEW_DASHBOARD
+            MANAGE_USERS
+            MANAGE_DEPARTMENTS
+            MANAGE_DOCTORS
+            MANAGE_SETTINGS
+            VIEW_REPORTS
+            VIEW_PATIENTS
+            MANAGE_PATIENTS
+            VIEW_APPOINTMENTS
+            MANAGE_APPOINTMENTS
+            VIEW_QUEUE
+            MANAGE_QUEUE
+            CALL_PATIENTS
+            VIEW_MEDICAL_RECORDS
+            CONDUCT_CONSULTATION
+            VIEW_INVENTORY
+            DISPENSE_MEDICATION
+            MANAGE_INVENTORY
+            VIEW_BILLING
+            MANAGE_BILLING
+        }
+        class AppointmentStatus {
+            <<enumeration>>
+            BOOKED
+            CHECKED_IN
+            IN_PROGRESS
+            COMPLETED
+            CANCELLED
+            NO_SHOW
+            +occupiesSlot() boolean
+            +isFinal() boolean
+        }
+        class QueueStatus {
+            <<enumeration>>
+            WAITING
+            CALLED
+            IN_CONSULTATION
+            DONE
+            NO_SHOW
+            +isActive() boolean
+        }
+        class QueuePriority {
+            <<enumeration>>
+            NORMAL
+            HIGH
+            URGENT
+            +weight() int
+        }
+        class PrescriptionStatus {
+            <<enumeration>>
+            PENDING
+            PARTIALLY_DISPENSED
+            DISPENSED
+            REJECTED
+            +isOpen() boolean
+        }
+        class InvoiceState {
+            <<enumeration>>
+            UNPAID
+            PARTIALLY_PAID
+            PAID
+        }
+        class StockStatus {
+            <<enumeration>>
+            IN_STOCK
+            LOW_STOCK
+            OUT_OF_STOCK
+            +of(int quantity, int reorderThreshold)$ StockStatus
+        }
+        class LineItemType {
+            <<enumeration>>
+            CONSULTATION
+            TEST
+            MEDICATION
+            OTHER
+        }
+        class PaymentMethod {
+            <<enumeration>>
+            CASH
+            CARD
+            INSURANCE
+            BANK_TRANSFER
+        }
+    }
+
+    namespace patterns.state {
+        class AppointmentState {
+            <<interface>>
+            +status() AppointmentStatus
+            +checkIn() Result~AppointmentStatus~
+            +start() Result~AppointmentStatus~
+            +complete() Result~AppointmentStatus~
+            +cancel() Result~AppointmentStatus~
+            +markNoShow() Result~AppointmentStatus~
+            +canReschedule() boolean
+            -refuse(String action) Result~AppointmentStatus~
+        }
+        class AppointmentStates {
+            -Map~AppointmentStatus,AppointmentState~ STATES$
+            +of(AppointmentStatus status)$ AppointmentState
+        }
+        class BookedState {
+            +checkIn() Result~AppointmentStatus~
+            +cancel() Result~AppointmentStatus~
+            +markNoShow() Result~AppointmentStatus~
+            +canReschedule() boolean
+        }
+        class CheckedInState {
+            +start() Result~AppointmentStatus~
+            +cancel() Result~AppointmentStatus~
+            +markNoShow() Result~AppointmentStatus~
+        }
+        class InProgressState {
+            +complete() Result~AppointmentStatus~
+        }
+        class FinalState {
+            -AppointmentStatus status
+            +status() AppointmentStatus
+        }
+    }
+
+    namespace patterns.strategy {
+        class QueueOrderingStrategy {
+            <<interface>>
+            +key() String
+            +displayName() String
+            +description() String
+            +order(LocalDateTime now) Comparator~QueueToken~
+        }
+        class PriorityFirstStrategy {
+            +String KEY$
+            +order(LocalDateTime now) Comparator~QueueToken~
+        }
+        class ArrivalOrderStrategy {
+            +String KEY$
+            +order(LocalDateTime now) Comparator~QueueToken~
+        }
+        class FairWaitStrategy {
+            +String KEY$
+            ~int MINUTES_PER_LEVEL$
+            +order(LocalDateTime now) Comparator~QueueToken~
+            -effectivePriority(QueueToken token, LocalDateTime now) double
+        }
+        class QueueStrategies {
+            -List~QueueOrderingStrategy~ ALL$
+            +all()$ List~QueueOrderingStrategy~
+            +byKey(String key)$ QueueOrderingStrategy
+        }
+    }
+
+    namespace patterns.decorator {
+        class InvoiceCharge {
+            <<interface>>
+            +amount() BigDecimal
+            +adjustments() List~Adjustment~
+        }
+        class LineItemsCharge {
+            -List~InvoiceLine~ lines
+            +amount() BigDecimal
+            +adjustments() List~Adjustment~
+        }
+        class ChargeDecorator {
+            <<abstract>>
+            -InvoiceCharge wrapped
+            #delta(BigDecimal amountSoFar)* BigDecimal
+            #label()* String
+            +amount() BigDecimal
+            +adjustments() List~Adjustment~
+        }
+        class DiscountDecorator {
+            -BigDecimal percent
+            #delta(BigDecimal amountSoFar) BigDecimal
+            #label() String
+        }
+        class InsuranceCoverageDecorator {
+            -BigDecimal coveragePercent
+            -String provider
+            #delta(BigDecimal amountSoFar) BigDecimal
+            #label() String
+        }
+        class InvoicePricing {
+            +of(Invoice invoice)$ InvoiceCharge
+        }
+    }
+
+    namespace patterns.observer {
+        class EventBus {
+            -List~Subscription~ subscriptions
+            +subscribe(HospitalEventListener listener, EventTopic... topics) Subscription
+            +publish(EventTopic topic, String message) void
+            +publish(HospitalEvent event) void
+            ~remove(Subscription subscription) void
+        }
+        class Subscription["EventBus.Subscription"] {
+            -EventBus bus
+            -HospitalEventListener listener
+            -Set~EventTopic~ topics
+            +close() void
+        }
+        class HospitalEventListener {
+            <<interface>>
+            +onEvent(HospitalEvent event) void
+        }
+        class HospitalEvent {
+            <<record>>
+            -EventTopic topic
+            -String message
+        }
+        class EventTopic {
+            <<enumeration>>
+            PATIENTS
+            DIRECTORY
+            APPOINTMENTS
+            QUEUE
+            CLINICAL
+            PHARMACY
+            STOCK_ALERT
+            BILLING
+            ACTIVITY
+            USERS
+            SETTINGS
+        }
+    }
+
+    namespace patterns.factory {
+        class UserFactory {
+            +create(Role role, String id, String username, String fullName, String doctorId)$ User
+        }
+    }
+
+    namespace patterns.facade {
+        class HospitalFacade {
+            -PatientService patients
+            -AppointmentService appointments
+            -QueueService queue
+            -ConsultationService consultations
+            -PharmacyService pharmacy
+            -BillingService billing
+            -TransactionManager transactions
+            +bookAppointment(String patientId, String doctorId, LocalDate date, LocalTime start, String reason) Result~Appointment~
+            +checkIn(String appointmentId, QueuePriority priority) Result~QueueToken~
+            +cancelAppointment(String appointmentId, String reason) Result~Appointment~
+            +callNextPatient(String doctorId) Result~QueueToken~
+            +patientDidNotRespond(String tokenId) Result~QueueService.MissedCall~
+            +startConsultation(String tokenId) Result~Appointment~
+            +completeConsultation(String appointmentId, ConsultationDraft draft) Result~CompletedVisit~
+            +dispense(String prescriptionId, Map~Integer,Integer~ quantities) Result~DispenseReceipt~
+            +adjustInvoice(String invoiceId, BigDecimal discountPercent, BigDecimal coveragePercent, String insuranceProvider) Result~Invoice~
+            +patientFile(String patientId) Optional~PatientFile~
+        }
+    }
+
+    namespace service {
+        class AccessGuard {
+            <<interface>>
+            +can(Permission permission) boolean
+            +actorName() String
+            +require(Permission permission) void
+        }
+        class AuthService {
+            -ReadOnlyRepository~User~ users
+            -PasswordHasher hasher
+            -User currentUser
+            +login(String username, String password) Result~User~
+            +logout() void
+            +currentUser() Optional~User~
+        }
+        class UserService {
+            +create(Role role, String username, String fullName, String password, String doctorId) Result~User~
+            +setActive(String userId, boolean active) Result~User~
+        }
+        class PatientService {
+            -Repository~Patient~ patients
+            +register(PatientDetails details) Result~Patient~
+            +update(String patientId, PatientDetails details) Result~Patient~
+            +search(String query) List~Patient~
+        }
+        class AppointmentService {
+            -Repository~Appointment~ appointments
+            -ReadOnlyRepository~Doctor~ doctors
+            -ReadOnlyRepository~Department~ departments
+            +book(String patientId, String doctorId, LocalDate date, LocalTime start, String reason) Result~Appointment~
+            +reschedule(String appointmentId, LocalDate newDate, LocalTime newStart) Result~Appointment~
+            +cancel(String appointmentId, String reason) Result~Appointment~
+            +checkIn(String appointmentId) Result~Appointment~
+            +start(String appointmentId) Result~Appointment~
+            +complete(String appointmentId) Result~Appointment~
+            +noShowFromQueue(String appointmentId) Result~Appointment~
+            +slots(String doctorId, LocalDate date) List~TimeSlot~
+            -bookableDoctor(String doctorId) Result~Doctor~
+            -checkSlot(Doctor doctor, String patientId, LocalDate date, LocalTime start, String ignoreId) Result~LocalTime~
+        }
+        class QueueService {
+            -Repository~QueueToken~ tokens
+            -Supplier~QueueOrderingStrategy~ strategy
+            -Supplier~Integer~ maxMissedCalls
+            +enqueue(Appointment appointment, QueuePriority priority) Result~QueueToken~
+            +callNext(String doctorId) Result~QueueToken~
+            +markNoResponse(String tokenId) Result~MissedCall~
+            +beginConsultation(String tokenId) Result~QueueToken~
+            +close(String tokenId, QueueStatus finalStatus) Result~QueueToken~
+            +changePriority(String tokenId, QueuePriority priority) Result~QueueToken~
+            +waiting(String doctorId) List~QueueToken~
+        }
+        class ConsultationService {
+            -Repository~Consultation~ consultations
+            -Repository~Prescription~ prescriptions
+            -ReadOnlyRepository~Medication~ medications
+            +record(String appointmentId, String patientId, String doctorId, ConsultationDraft draft) Result~Outcome~
+            +historyFor(String patientId) List~Consultation~
+            -validate(ConsultationDraft draft, Patient patient) Validation
+        }
+        class PharmacyService {
+            -Repository~Medication~ medications
+            -Repository~Prescription~ prescriptions
+            -Repository~DispenseRecord~ dispenseRecords
+            +dispense(String prescriptionId, Map~Integer,Integer~ quantities) Result~DispenseOutcome~
+            +reject(String prescriptionId, String reason) Result~Prescription~
+            +restock(String medicationId, int quantity) Result~Medication~
+            +lowStock() List~Medication~
+            -announceStockLevel(Medication medication) void
+        }
+        class BillingService {
+            -Repository~Invoice~ invoices
+            +issue(String patientId, String title, String consultationId, List~InvoiceLine~ lines) Result~Invoice~
+            +createManual(String patientId, String title, List~InvoiceLine~ lines) Result~Invoice~
+            +applyDiscount(String invoiceId, BigDecimal percent) Result~Invoice~
+            +applyInsurance(String invoiceId, BigDecimal coveragePercent, String provider) Result~Invoice~
+            +recordPayment(String invoiceId, BigDecimal amount, PaymentMethod method, String reference) Result~Invoice~
+        }
+        class ActivityLog {
+            -Repository~ActivityEntry~ entries
+            +record(ActivityCategory category, String message) void
+            +recent(int limit) List~ActivityEntry~
+        }
+        class ConsultationDraft {
+            <<record>>
+            -String symptoms
+            -VitalSigns vitals
+            -String diagnosis
+            -String notes
+            -List~String~ requestedTests
+            -List~PrescriptionLine~ prescription
+        }
+    }
+
+    namespace repository {
+        class ReadOnlyRepository~T~ {
+            <<interface>>
+            +findById(String id) Optional~T~
+            +findAll() List~T~
+            +findWhere(Predicate~T~ condition) List~T~
+            +existsById(String id) boolean
+            +ids() List~String~
+            +count() int
+        }
+        class Repository~T~ {
+            <<interface>>
+            +save(T entity) void
+            +saveAll(Collection~T~ entities) void
+            +deleteById(String id) boolean
+        }
+        class Snapshotable {
+            <<interface>>
+            +snapshot() Object
+            +restore(Object snapshot) void
+        }
+        class InMemoryRepository~T~ {
+            -Map~String,JsonElement~ rows
+            -Class~T~ type
+            -JsonCodec codec
+            +save(T entity) void
+            +snapshot() Object
+            +restore(Object snapshot) void
+            #persist() void
+        }
+        class JsonFileRepository~T~ {
+            -Path file
+            -String loadWarning
+            -load() void
+            -backUpCorruptFile() void
+            #persist() void
+            +loadWarning() Optional~String~
+        }
+        class TransactionManager {
+            <<interface>>
+            +inTransaction(Supplier~Result~T~~ work) Result~T~
+        }
+        class SnapshotTransactionManager {
+            -List~Snapshotable~ participants
+            -int depth
+            +inTransaction(Supplier~Result~T~~ work) Result~T~
+            -rollback(List~Object~ snapshots) void
+        }
+        class DataStore {
+            +Repository~Patient~ patients
+            +Repository~Appointment~ appointments
+            +Repository~Invoice~ invoices
+            +openFolder(Path folder)$ DataStore
+            +inMemory()$ DataStore
+            +transactions() TransactionManager
+        }
+    }
+
+    %% ================= inheritance (generalization)
+    RuntimeException <|-- CareFlowException
+    CareFlowException <|-- StorageException
+    CareFlowException <|-- AccessDeniedException
+    User <|-- AdministratorUser
+    User <|-- ReceptionistUser
+    User <|-- DoctorUser
+    User <|-- PharmacistUser
+    User <|-- AccountantUser
+    ReadOnlyRepository <|-- Repository
+    InMemoryRepository <|-- JsonFileRepository
+    ChargeDecorator <|-- DiscountDecorator
+    ChargeDecorator <|-- InsuranceCoverageDecorator
+
+    %% ================= interface realization
+    Identifiable <|.. User
+    Identifiable <|.. Patient
+    Identifiable <|.. Department
+    Identifiable <|.. Doctor
+    Identifiable <|.. Appointment
+    Identifiable <|.. QueueToken
+    Identifiable <|.. Consultation
+    Identifiable <|.. Prescription
+    Identifiable <|.. Medication
+    Identifiable <|.. DispenseRecord
+    Identifiable <|.. Invoice
+    AccessGuard <|.. AuthService
+    AppointmentState <|.. BookedState
+    AppointmentState <|.. CheckedInState
+    AppointmentState <|.. InProgressState
+    AppointmentState <|.. FinalState
+    QueueOrderingStrategy <|.. PriorityFirstStrategy
+    QueueOrderingStrategy <|.. ArrivalOrderStrategy
+    QueueOrderingStrategy <|.. FairWaitStrategy
+    InvoiceCharge <|.. LineItemsCharge
+    InvoiceCharge <|.. ChargeDecorator
+    Repository <|.. InMemoryRepository
+    Snapshotable <|.. InMemoryRepository
+    TransactionManager <|.. SnapshotTransactionManager
+
+    %% ================= composition (part cannot exist without the whole)
+    Doctor "1" *-- "1..*" WorkingHours : schedule
+    Consultation "1" *-- "0..1" VitalSigns : vitals
+    Prescription "1" *-- "1..*" PrescriptionItem : items
+    Invoice "1" *-- "1..*" InvoiceLine : lines
+    Invoice "1" *-- "0..*" Payment : payments
+    EventBus "1" *-- "0..*" Subscription : subscriptions
+
+    %% ================= aggregation (shared, injected collaborators)
+    HospitalFacade "1" o-- "1" AppointmentService
+    HospitalFacade "1" o-- "1" QueueService
+    HospitalFacade "1" o-- "1" ConsultationService
+    HospitalFacade "1" o-- "1" PharmacyService
+    HospitalFacade "1" o-- "1" BillingService
+    HospitalFacade "1" o-- "1" PatientService
+    ChargeDecorator "1" o-- "1" InvoiceCharge : wrapped
+    SnapshotTransactionManager "1" o-- "1..*" Snapshotable : participants
+    DataStore "1" o-- "13" Repository : opens
+
+    %% ================= associations (domain links are id references)
+    Doctor "0..*" --> "1" Department : departmentId
+    DoctorUser "0..1" --> "1" Doctor : doctorId
+    Appointment "0..*" --> "1" Patient : patientId
+    Appointment "0..*" --> "1" Doctor : doctorId
+    Appointment "1" --> "1" AppointmentStatus : status
+    QueueToken "0..*" --> "1" Appointment : appointmentId
+    QueueToken "1" --> "1" QueuePriority : priority
+    QueueToken "1" --> "1" QueueStatus : status
+    Consultation "0..1" --> "1" Appointment : appointmentId
+    Consultation "1" --> "0..1" Prescription : prescriptionId
+    Prescription "1" --> "1" PrescriptionStatus : status
+    PrescriptionItem "0..*" --> "1" Medication : medicationId
+    DispenseRecord "0..*" --> "1" Prescription : prescriptionId
+    DispenseRecord "0..*" --> "1" Medication : medicationId
+    Invoice "0..*" --> "1" Patient : patientId
+    Invoice "0..*" --> "0..1" Consultation : consultationId
+    InvoiceLine "0..*" --> "1" LineItemType : type
+    Payment "0..*" --> "1" PaymentMethod : method
+    AccessDeniedException "0..*" --> "1" Permission : permission
+    Subscription "0..*" --> "1" HospitalEventListener : listener
+    HospitalEvent "0..*" --> "1" EventTopic : topic
+    HospitalFacade "1" --> "1" TransactionManager : transactions
+    QueueService "1" --> "1" QueueOrderingStrategy : strategy.get()
+    QueueService "1" --> "1" Repository : tokens
+    AppointmentService "1" --> "1" Repository : appointments
+    PharmacyService "1" --> "3" Repository : medications, prescriptions, dispenseRecords
+    BillingService "1" --> "1" Repository : invoices
+    AuthService "1" --> "1" ReadOnlyRepository : users
+    AuthService "1" --> "0..1" User : currentUser
+    AppointmentService "1" --> "1" AccessGuard : access
+    QueueService "1" --> "1" AccessGuard : access
+    ConsultationService "1" --> "1" AccessGuard : access
+    PharmacyService "1" --> "1" AccessGuard : access
+    BillingService "1" --> "1" AccessGuard : access
+    AppointmentService "1" --> "1" EventBus : events
+    QueueService "1" --> "1" EventBus : events
+    PharmacyService "1" --> "1" EventBus : events
+    BillingService "1" --> "1" EventBus : events
+    AppointmentService "1" --> "1" ActivityLog : activity
+
+    %% ================= dependencies (uses / creates / throws)
+    User ..> Role : getRole()
+    User ..> Permission : getPermissions()
+    Appointment ..> AppointmentStates : state()
+    AppointmentStates ..> AppointmentState : maps status to
+    Appointment ..> Result : returns
+    Invoice ..> InvoicePricing : charge()
+    Invoice ..> InvoiceState : getState()
+    Medication ..> StockStatus : getStockStatus()
+    InvoicePricing ..> LineItemsCharge : creates
+    InvoicePricing ..> DiscountDecorator : creates
+    InvoicePricing ..> InsuranceCoverageDecorator : creates
+    QueueStrategies ..> QueueOrderingStrategy : byKey()
+    UserFactory ..> User : creates subclass by Role
+    UserService ..> UserFactory : create()
+    ConsultationBuilder ..> Consultation : build()
+    PrescriptionBuilder ..> Prescription : build()
+    InvoiceBuilder ..> Invoice : build()
+    ConsultationService ..> ConsultationBuilder : uses
+    ConsultationService ..> PrescriptionBuilder : uses
+    ConsultationService ..> ConsultationDraft : record()
+    BillingService ..> InvoiceBuilder : uses
+    PharmacyService ..> DispenseRecord : creates
+    HospitalFacade ..> ConsultationDraft : completeConsultation()
+    AccessGuard ..> AccessDeniedException : throws
+    JsonFileRepository ..> StorageException : throws
+    SnapshotTransactionManager ..> Result : returns
+    DataStore ..> JsonFileRepository : creates
