@@ -1,5 +1,8 @@
 package com.careflow;
 
+import com.careflow.ui.CareFlowApp;
+import javafx.application.Application;
+
 /**
  * Application entry point.
  *
@@ -13,6 +16,6 @@ public final class Main {
     }
 
     public static void main(String[] args) {
-        System.out.println("CareFlow is starting...");
+        Application.launch(CareFlowApp.class, args);
     }
 }
