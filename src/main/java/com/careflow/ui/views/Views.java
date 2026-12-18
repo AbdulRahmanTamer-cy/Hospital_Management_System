@@ -1,12 +1,14 @@
 package com.careflow.ui.views;
 
+import com.careflow.model.Patient;
 import com.careflow.ui.Page;
 import com.careflow.ui.Ui;
 import com.careflow.ui.ViewContext;
 import com.careflow.ui.components.EmptyState;
-import com.careflow.ui.components.Overlay;
 import javafx.scene.Node;
 import org.kordamp.ikonli.feather.Feather;
+
+import java.util.Optional;
 
 /** Creates the view for each page, and exposes shortcuts used by the sidebar call-to-action. */
 public final class Views {
@@ -19,6 +21,7 @@ public final class Views {
             case OVERVIEW -> new DashboardView(ctx);
             case PATIENTS -> new PatientsView(ctx);
             case APPOINTMENTS -> new AppointmentsView(ctx);
+            case QUEUE -> new QueueView(ctx);
             default -> new PlaceholderView(ctx, page);
         };
     }
@@ -30,7 +33,14 @@ public final class Views {
 
     /** Doctor shortcut: calls the next patient in their queue. */
     public static void callNextPatient(ViewContext ctx) {
-        ctx.overlay().toast(Overlay.ToastKind.INFO, "Queue", "Coming soon");
+        Optional<String> doctorId = ctx.doctorId();
+        if (doctorId.isEmpty()) {
+            ctx.overlay().error("Not available", "Only doctors can call patients from their queue.");
+            return;
+        }
+        ctx.perform(() -> ctx.app().hospital().callNextPatient(doctorId.get()), "Patient called",
+                token -> token.getTokenNumber() + " - " + ctx.app().patients().find(token.getPatientId())
+                        .map(Patient::getFullName).orElse(token.getPatientId()) + ", please come in");
     }
 
     /** Temporary page used while a screen is being built. */
