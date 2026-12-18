@@ -30,6 +30,8 @@ public final class StatusBadge extends HBox {
         Label label = new Label(text);
         label.getStyleClass().add("badge-text");
         getChildren().add(label);
+        label.setMinWidth(USE_PREF_SIZE);
+        setMinWidth(USE_PREF_SIZE);
         setMaxWidth(USE_PREF_SIZE);
         setMaxHeight(USE_PREF_SIZE);
     }
