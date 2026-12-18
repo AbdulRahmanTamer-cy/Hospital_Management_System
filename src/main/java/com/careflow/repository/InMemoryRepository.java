@@ -5,6 +5,7 @@ import com.careflow.model.Identifiable;
 import com.google.gson.JsonElement;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -67,6 +68,19 @@ public class InMemoryRepository<T extends Identifiable> implements Repository<T>
             } else {
                 rows.put(entity.getId(), previous);
             }
+            throw e;
+        }
+    }
+
+    @Override
+    public synchronized void saveAll(Collection<T> entities) {
+        Map<String, JsonElement> before = new LinkedHashMap<>(rows);
+        entities.forEach(e -> rows.put(Objects.requireNonNull(e.getId(), "entity id"), codec.toTree(e, type)));
+        try {
+            persist();
+        } catch (StorageException e) {
+            rows.clear();
+            rows.putAll(before);
             throw e;
         }
     }
