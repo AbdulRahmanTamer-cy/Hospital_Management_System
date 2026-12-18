@@ -1,0 +1,104 @@
+%% CareFlow - Layered Architecture & Design Patterns Map
+%% Every arrow points downward and matches a real import. State, Decorator and Factory Method sit
+%% in the domain layer because model.Appointment imports patterns.state, model.Invoice imports
+%% patterns.decorator and repository.JsonCodec imports patterns.factory.
+flowchart TB
+    ROOT["Main -> CareFlowApp.start()<br/>DataStore.openFolder(~/.careflow/data)<br/>DemoDataSeeder.seedIfEmpty()<br/>new AppContext(store, clock): composition root,<br/>one instance of every service, no Singleton"]
+
+    subgraph L1["Layer 1 - UI / JavaFX (com.careflow.ui)"]
+        direction LR
+        SHELL["AppShell (Navigator)<br/>LoginView, SidebarNav, Overlay toasts"]
+        VIEWS["View subclasses<br/>DashboardView, PatientsView, AppointmentsView,<br/>QueueView, ConsultationView, PharmacyView,<br/>BillingView, ReportsView, DoctorsView,<br/>UsersView, SettingsView"]
+        DIALOGS["Dialogs<br/>BookingDialog, CheckInDialog, DispenseDialog,<br/>InvoiceDialogs, PatientFormDialog, DoctorFormDialog"]
+        VCTX["ViewContext<br/>attempt() / submit() / perform()<br/>turns Result and exceptions into UI feedback"]
+        FX{{"«Observer bridge» FxEvents<br/>listener runs on the FX thread<br/>via Platform.runLater"}}
+    end
+
+    subgraph L2["Layer 2 - Service & Design Patterns (com.careflow.service, com.careflow.patterns)"]
+        direction LR
+        FACADE{{"«Facade» HospitalFacade<br/>bookAppointment, checkIn, callNextPatient,<br/>startConsultation, completeConsultation,<br/>dispense, adjustInvoice, patientFile"}}
+        SERVICES["Services (one per area, no JavaFX)<br/>PatientService, DoctorService, DepartmentService,<br/>AppointmentService, QueueService, ConsultationService,<br/>PharmacyService, BillingService, ReportService,<br/>SettingsService, UserService, ActivityLog"]
+        GUARD["«interface» AccessGuard<br/>implemented by AuthService<br/>require(Permission) throws AccessDeniedException"]
+        STRATEGY{{"«Strategy» QueueOrderingStrategy<br/>PriorityFirstStrategy, ArrivalOrderStrategy,<br/>FairWaitStrategy, chosen by QueueStrategies.byKey()"}}
+        OBSERVER{{"«Observer» EventBus<br/>subscribe(listener, EventTopic...)<br/>publish(HospitalEvent)"}}
+    end
+
+    subgraph L3["Layer 3 - Repository & File Persistence (com.careflow.repository)"]
+        direction LR
+        REPOIF["«interface» ReadOnlyRepository#lt;T#gt;<br/>«interface» Repository#lt;T#gt; (Interface Segregation)"]
+        INMEM["InMemoryRepository#lt;T#gt;<br/>rows kept as JSON trees, Snapshotable"]
+        JSONREPO["JsonFileRepository#lt;T#gt;<br/>write .tmp then ATOMIC_MOVE,<br/>.corrupt-timestamp backup on load errors"]
+        TXM["«interface» TransactionManager<br/>SnapshotTransactionManager:<br/>snapshot all 13 repositories, restore on failure"]
+        STORE["DataStore (13 repositories)<br/>JsonCodec (Gson, ISO-8601 dates)"]
+        DISK[("JSON files<br/>patients.json, appointments.json, queue.json,<br/>prescriptions.json, invoices.json, ...")]
+    end
+
+    subgraph L4["Layer 4 - Domain Model / Enums / Exceptions (model, enums, exception, common)"]
+        direction LR
+        MODEL["Entities (Identifiable)<br/>User hierarchy, Patient, Doctor, Department,<br/>Appointment, QueueToken, Consultation,<br/>Prescription, Medication, DispenseRecord, Invoice"]
+        BUILDER{{"«Builder»<br/>Consultation.Builder, Prescription.Builder,<br/>Invoice.Builder (check required parts)"}}
+        STATE{{"«State» AppointmentState<br/>BookedState, CheckedInState,<br/>InProgressState, FinalState"}}
+        DECORATOR{{"«Decorator» InvoiceCharge<br/>LineItemsCharge wrapped by DiscountDecorator<br/>then InsuranceCoverageDecorator (InvoicePricing)"}}
+        FACTORY{{"«Factory Method» UserFactory<br/>create(Role, ...) returns the User subclass"}}
+        ENUMS["Enums<br/>AppointmentStatus, QueueStatus, QueuePriority,<br/>PrescriptionStatus, InvoiceState, StockStatus,<br/>Role, Permission, PaymentMethod, LineItemType"]
+        COMMON["common + exception<br/>Result#lt;T#gt;, Validation, Money, IdGenerator<br/>CareFlowException, StorageException,<br/>AccessDeniedException"]
+    end
+
+    %% ---------------- composition root wires every layer
+    ROOT ==>|"creates and injects"| L1
+    ROOT -.->|"constructs"| L2
+    ROOT -.->|"opens"| L3
+
+    %% ---------------- Layer 1 -> Layer 2
+    SHELL --> VIEWS
+    VIEWS --> DIALOGS
+    VIEWS --> VCTX
+    DIALOGS --> VCTX
+    VCTX -->|"multi-step workflows"| FACADE
+    VCTX -->|"single-area actions"| SERVICES
+    VIEWS -->|"refreshOn(EventTopic...)"| FX
+    FX -->|"subscribe"| OBSERVER
+    VIEWS -.->|"lists strategies in Settings"| STRATEGY
+    VIEWS -.->|"displays model objects"| MODEL
+    VIEWS -.->|"SettingsView shows data folder"| STORE
+    VCTX -.->|"catches AccessDenied / StorageException"| COMMON
+
+    %% ---------------- inside Layer 2
+    FACADE -->|"each workflow in<br/>transactions.inTransaction()"| SERVICES
+    SERVICES -->|"require(Permission)"| GUARD
+    SERVICES -->|"publish(topic, message)"| OBSERVER
+    SERVICES -->|"QueueService orders waiting()"| STRATEGY
+
+    %% ---------------- Layer 2 -> Layer 3
+    SERVICES -->|"Repository / ReadOnlyRepository"| REPOIF
+    FACADE -->|"TransactionManager"| TXM
+
+    %% ---------------- inside Layer 3 and down to disk
+    REPOIF -.->|"implemented by"| INMEM
+    INMEM -->|"extended by"| JSONREPO
+    TXM -->|"snapshot() / restore()"| INMEM
+    STORE --> JSONREPO
+    JSONREPO -->|"atomic write / load"| DISK
+
+    %% ---------------- Layer 2 and 3 -> Layer 4
+    SERVICES -->|"create, validate, return Result"| MODEL
+    SERVICES -->|"build records"| BUILDER
+    SERVICES -->|"UserService.create()"| FACTORY
+    STORE -->|"JsonCodec.UserAdapter"| FACTORY
+    INMEM -->|"stores Identifiable as JSON"| MODEL
+
+    %% ---------------- inside Layer 4
+    BUILDER --> MODEL
+    FACTORY --> MODEL
+    MODEL -->|"Appointment.state()"| STATE
+    MODEL -->|"Invoice.charge()"| DECORATOR
+    MODEL --> ENUMS
+    STATE --> COMMON
+    MODEL --> COMMON
+
+    classDef pattern fill:#fef3c7,stroke:#b45309,stroke-width:2px,color:#111827
+    classDef compositionRoot fill:#1e293b,stroke:#0f172a,color:#f8fafc
+    classDef diskStore fill:#e0f2fe,stroke:#0369a1,color:#0f172a
+    class ROOT compositionRoot
+    class FX,FACADE,STRATEGY,OBSERVER,BUILDER,STATE,DECORATOR,FACTORY pattern
+    class DISK diskStore
