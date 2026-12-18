@@ -1,0 +1,23 @@
+package com.careflow.enums;
+
+/** Fine-grained actions that are granted to users through their role. */
+public enum Permission {
+    VIEW_DASHBOARD,
+    MANAGE_USERS,
+    MANAGE_DEPARTMENTS,
+    MANAGE_DOCTORS,
+    MANAGE_SETTINGS,
+    VIEW_REPORTS,
+    VIEW_PATIENTS,
+    MANAGE_PATIENTS,
+    VIEW_APPOINTMENTS,
+    MANAGE_APPOINTMENTS,
+    MANAGE_QUEUE,
+    CALL_PATIENTS,
+    VIEW_MEDICAL_RECORDS,
+    CONDUCT_CONSULTATION,
+    DISPENSE_MEDICATION,
+    MANAGE_INVENTORY,
+    VIEW_BILLING,
+    MANAGE_BILLING
+}
