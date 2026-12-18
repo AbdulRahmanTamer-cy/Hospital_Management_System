@@ -1,0 +1,134 @@
+%% CareFlow - Activity Diagram: end-to-end patient visit (rendered as a Mermaid flowchart)
+%% Swimlanes are the four operational roles. Decisions mirror real guards in the services:
+%% PatientValidator, AppointmentService.checkSlot, QueueService.markNoResponse,
+%% ConsultationService.validate, PharmacyService.dispense and BillingService.recordPayment.
+flowchart TD
+    subgraph LANE_R["Receptionist"]
+        direction TB
+        START((Start))
+        R1["Search patient by name, ID or phone<br/>(PatientService.search)"]
+        R2{"Patient found?"}
+        R3["Register patient<br/>(PatientService.register)"]
+        R4{"Details valid and<br/>not a duplicate?"}
+        R5["Correct the reported fields"]
+        R6["Choose doctor and date,<br/>view slot grid (AppointmentService.slots)"]
+        R7["Pick a free slot and book<br/>(HospitalFacade.bookAppointment)"]
+        R8{"Slot valid?<br/>doctor active, department open,<br/>within working hours, not past, no overlap"}
+        R9["Appointment BOOKED"]
+        R10{"Patient arrives on<br/>the appointment day?"}
+        R11{"Cancelled in advance?"}
+        R12["Cancel appointment<br/>status CANCELLED"]
+        R13["Mark no-show<br/>status NO_SHOW"]
+        R14["Check in with priority NORMAL / HIGH / URGENT<br/>(HospitalFacade.checkIn)"]
+        R15["Appointment CHECKED_IN, token A-nnn WAITING,<br/>ordered by active QueueOrderingStrategy"]
+        END_R1(((End)))
+        END_R2(((End)))
+    end
+
+    subgraph LANE_D["Doctor"]
+        direction TB
+        D1["Call next patient<br/>(HospitalFacade.callNextPatient)<br/>token CALLED"]
+        D2{"Patient responds?"}
+        D3["Mark not responding<br/>(patientDidNotRespond), missedCalls + 1"]
+        D4{"missedCalls >=<br/>maxMissedCalls?"}
+        D5["Requeue: token back to WAITING"]
+        D6["Token NO_SHOW and<br/>appointment NO_SHOW"]
+        D7["Start consultation<br/>token IN_CONSULTATION, appointment IN_PROGRESS"]
+        D8["Record symptoms, vitals, diagnosis,<br/>notes and requested tests"]
+        D9{"Medication needed?"}
+        D10["Add prescription lines<br/>(dosage, frequency, duration, quantity)"]
+        D11["Complete consultation<br/>(HospitalFacade.completeConsultation)"]
+        D12{"Draft valid?<br/>diagnosis set, vitals in range,<br/>no allergy clash"}
+        D13["Fix the listed errors"]
+        D14["One transaction: Consultation saved, Prescription PENDING,<br/>appointment COMPLETED, token DONE, visit invoice UNPAID"]
+        FORK[" "]
+        END_D(((End)))
+    end
+
+    subgraph LANE_P["Pharmacist"]
+        direction TB
+        P0{"Prescription written?"}
+        P1["Review pending prescription<br/>(PharmacyService.pending)"]
+        P2{"Stock covers the<br/>remaining quantity?"}
+        P3{"Some stock available?"}
+        P4["Dispense the available quantity<br/>(HospitalFacade.dispense)<br/>status PARTIALLY_DISPENSED"]
+        P5{"Reject or wait<br/>for restock?"}
+        P6["Reject with reason<br/>status REJECTED"]
+        P7["Restock medication<br/>(PharmacyService.restock)"]
+        P8["Dispense in full<br/>(HospitalFacade.dispense)<br/>status DISPENSED"]
+        P9["Stock decremented, DispenseRecord logged,<br/>pharmacy invoice issued, STOCK_ALERT if low"]
+        END_P(((End)))
+    end
+
+    subgraph LANE_A["Accountant"]
+        direction TB
+        A1["Open outstanding invoice<br/>(BillingService.outstanding)"]
+        A2{"Discount or insurance<br/>applies?"}
+        A3["Adjust invoice<br/>(HospitalFacade.adjustInvoice)<br/>DiscountDecorator then InsuranceCoverageDecorator"]
+        A4["Record payment<br/>(BillingService.recordPayment)"]
+        A5{"0 #lt; amount #lt;= balance<br/>and method chosen?"}
+        A6["Payment refused, re-enter amount"]
+        A7{"balance == 0?"}
+        A8["Invoice PARTIALLY_PAID,<br/>wait for the next instalment"]
+        A9["Invoice PAID"]
+        END_A(((End)))
+    end
+
+    %% ---------------- Receptionist flow
+    START --> R1 --> R2
+    R2 -->|no| R3 --> R4
+    R4 -->|no| R5 --> R3
+    R4 -->|yes| R6
+    R2 -->|yes| R6
+    R6 --> R7 --> R8
+    R8 -->|no| R6
+    R8 -->|yes| R9 --> R10
+    R10 -->|no| R11
+    R11 -->|yes| R12 --> END_R1
+    R11 -->|no| R13 --> END_R2
+    R10 -->|yes| R14 --> R15 --> D1
+
+    %% ---------------- Doctor flow (including the no-response loop)
+    D1 --> D2
+    D2 -->|no| D3 --> D4
+    D4 -->|no| D5 --> D1
+    D4 -->|yes| D6 --> END_D
+    D2 -->|yes| D7 --> D8 --> D9
+    D9 -->|yes| D10 --> D11
+    D9 -->|no| D11
+    D11 --> D12
+    D12 -->|no| D13 --> D8
+    D12 -->|yes| D14 --> FORK
+
+    %% ---------------- fork: pharmacy and billing continue in parallel
+    FORK --> P0
+    FORK --> A1
+
+    %% ---------------- Pharmacist flow
+    P0 -->|no| END_P
+    P0 -->|yes| P1 --> P2
+    P2 -->|yes| P8 --> P9
+    P2 -->|no| P3
+    P3 -->|yes| P4 --> P9
+    P3 -->|no| P5
+    P5 -->|reject| P6 --> END_P
+    P5 -->|wait| P7 --> P1
+    P9 -->|still PARTIALLY_DISPENSED| P7
+    P9 -->|pharmacy invoice| A1
+
+    %% ---------------- Accountant flow
+    A1 --> A2
+    A2 -->|yes| A3 --> A4
+    A2 -->|no| A4
+    A4 --> A5
+    A5 -->|no| A6 --> A4
+    A5 -->|yes| A7
+    A7 -->|no| A8 --> A4
+    A7 -->|yes| A9 --> END_A
+
+    classDef bar fill:#111827,stroke:#111827,color:#111827
+    classDef decision fill:#fef3c7,stroke:#d97706,color:#111827
+    classDef terminal fill:#111827,stroke:#111827,color:#ffffff
+    class FORK bar
+    class R2,R4,R8,R10,R11,D2,D4,D9,D12,P0,P2,P3,P5,A2,A5,A7 decision
+    class START,END_R1,END_R2,END_D,END_P,END_A terminal
