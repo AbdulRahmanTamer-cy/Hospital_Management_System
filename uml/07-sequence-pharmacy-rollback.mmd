@@ -1,0 +1,120 @@
+%% CareFlow - Sequence Diagram #3: Pharmacy dispensing & failure rollback
+%% HospitalFacade.dispense wraps PharmacyService.dispense and BillingService.issue in a snapshot
+%% transaction, so stock, prescription, dispense log and invoice change together or not at all.
+sequenceDiagram
+    autonumber
+    actor P as Pharmacist
+    participant DD as DispenseDialog (UI)
+    participant VC as ViewContext
+    participant HF as HospitalFacade
+    participant TX as SnapshotTransactionManager
+    participant PS as PharmacyService
+    participant RX as Prescription
+    participant MD as Medication
+    participant RP as JsonFileRepository<br/>(medications, prescriptions,<br/>dispensing, invoices)
+    participant FS as JSON files (disk)
+    participant BS as BillingService
+    participant AL as ActivityLog
+    participant EB as EventBus
+
+    P->>DD: open pending prescription, enter quantity per item index
+    DD->>PS: medication(id) per line to show the estimated total
+
+    opt pharmacist rejects instead of dispensing
+        P->>DD: "Reject" with a reason
+        DD->>VC: submit(dialog, pharmacy().reject(prescriptionId, reason))
+        VC->>PS: reject(prescriptionId, reason)
+        PS->>PS: require(DISPENSE_MEDICATION), status.isOpen(), reason not blank
+        PS->>RX: reject(reason) sets status REJECTED
+        PS->>RP: prescriptions.save(prescription)
+        PS->>EB: publish(PHARMACY, "Prescription rejected")
+        PS-->>VC: Result.ok(prescription)
+    end
+
+    P->>DD: press "Dispense"
+    DD->>VC: submit(dialog, hospital().dispense(id, quantities), "Medication dispensed", ...)
+    VC->>HF: dispense(prescriptionId, Map of itemIndex to quantity)
+    HF->>TX: inTransaction(work)
+    loop every participant (13 repositories)
+        TX->>RP: snapshot() keeps a copy of the rows map
+    end
+    TX->>HF: work.get()
+    HF->>PS: dispense(prescriptionId, quantities)
+    PS->>PS: access.require(DISPENSE_MEDICATION)
+    PS->>RP: prescriptions.findById(prescriptionId)
+    PS->>RX: getStatus().isOpen()
+
+    loop each requested line (validation only, nothing changed yet)
+        PS->>RX: items.get(index).remainingQuantity()
+        PS->>RP: medications.findById(item.medicationId)
+        PS->>MD: hasStock(requested total for this medication)
+    end
+
+    alt prescription not open [status DISPENSED or REJECTED]
+        PS-->>HF: Result.fail("Prescription RX-... is already dispensed.")
+    else quantity above remaining [quantity > remainingQuantity()]
+        PS-->>HF: Result.fail("{medication}: only N left to dispense on this prescription.")
+    else insufficient stock [!medication.hasStock(requested), e.g. stockQuantity == 0]
+        PS-->>HF: Result.fail("{medication}: only N in stock (out of stock).")
+    else all quantities are 0
+        PS-->>HF: Result.fail("Enter a quantity to dispense for at least one medication.")
+    else request is valid (full or partial)
+        loop each line with quantity > 0
+            PS->>MD: removeStock(quantity)
+            PS->>RX: recordDispensed(index, quantity)
+            RX->>RX: status = DISPENSED if every item isFullyDispensed()<br/>else PARTIALLY_DISPENSED
+            PS->>PS: new DispenseRecord(IdGenerator "DSP-", ..., actorName, now)
+        end
+        PS->>RP: medications.save(medication) for each touched medication
+        RP->>FS: write medications.json.tmp then ATOMIC_MOVE
+        PS->>RP: prescriptions.save(prescription)
+        RP->>FS: write prescriptions.json.tmp then ATOMIC_MOVE
+        PS->>RP: dispenseRecords.save(record) for each record
+        RP->>FS: write dispensing.json.tmp then ATOMIC_MOVE
+        PS->>AL: record(PHARMACY, "Dispensed N item(s) for RX-... - partially dispensed")
+        PS->>EB: publish(PHARMACY, "Medication dispensed")
+        opt stock status changed to LOW_STOCK or OUT_OF_STOCK
+            PS->>AL: announceStockLevel(medication) records "... is running low (N left)"
+            PS->>EB: publish(STOCK_ALERT, message) then AppShell shows a warning toast
+        end
+        PS-->>HF: Result.ok(DispenseOutcome(prescription, records))
+        HF->>HF: InvoiceLine(MEDICATION, medicationName, quantity, unitPrice) per record
+        HF->>BS: issue(patientId, "Pharmacy - RX-...", consultationId, lines)
+        BS->>RP: invoices.save(invoice)
+        RP->>RP: rows.put(invoiceId, json)
+        RP->>FS: write invoices.json.tmp then ATOMIC_MOVE
+
+        alt disk write fails (IOException in persist)
+            FS--xRP: IOException
+            RP->>RP: InMemoryRepository.save puts the previous row back
+            RP--xBS: throw StorageException("Could not save invoices.json")
+            BS--xHF: StorageException propagates
+            HF--xTX: StorageException propagates
+            Note over TX,FS: catch (StorageException e) in inTransaction
+            loop every participant
+                TX->>RP: restore(snapshot): rows.clear(), rows.putAll(snapshot)
+                RP->>FS: persist() rewrites medications, prescriptions,<br/>dispensing and invoices to their pre-dispense content
+            end
+            Note over RP,FS: Stock, prescription status, dispense log and invoices are all<br/>back to their state before the click, in memory and on disk.
+            TX-->>HF: Result.fail("Could not save invoices.json. No changes were made - please try again.")
+        else write succeeds
+            BS->>EB: publish(BILLING, "Invoice INV-... issued")
+            BS-->>HF: Result.ok(invoice)
+            HF-->>TX: Result.ok(DispenseReceipt(outcome, invoice))
+        end
+    end
+
+    alt Result is a failure
+        opt failure came from validation (no exception)
+            TX->>RP: rollback(snapshots) restores every participant
+        end
+        TX-->>HF: Result.fail(message)
+        HF-->>VC: Result.fail(message)
+        VC->>DD: dialog.showError(message), dialog stays open
+        DD-->>P: lower the quantity for a partial dispense, restock, or reject
+    else Result is ok
+        TX-->>HF: Result.ok(DispenseReceipt)
+        HF-->>VC: Result.ok(DispenseReceipt)
+        VC->>DD: dialog.close()
+        VC-->>P: overlay.success("Medication dispensed", "N item(s) handed to patient.<br/>Invoice INV-... for EGP ... The rest stays pending.")
+    end
