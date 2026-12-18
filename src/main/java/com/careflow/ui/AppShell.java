@@ -117,6 +117,11 @@ public final class AppShell implements Navigator {
         PatientFileDialog.open(ctx, patientId);
     }
 
+    /** The node of the current page (used by the screenshot tool to capture full pages). */
+    Node pageNode() {
+        return content.getContent();
+    }
+
     public void focusSearch() {
         search.field().requestFocus();
     }

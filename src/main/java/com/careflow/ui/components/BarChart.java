@@ -79,7 +79,7 @@ public final class BarChart extends VBox {
             region.setMinHeight(height);
             region.setPrefHeight(height);
             region.setMaxHeight(height);
-            region.setMaxWidth(34);
+            region.setMaxWidth(26);
             Ui.tooltip(region, bar.label() + ": " + valueFormat.apply(bar.value()));
             StackPane column = new StackPane(region);
             column.setAlignment(Pos.BOTTOM_CENTER);

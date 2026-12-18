@@ -46,7 +46,7 @@ public final class ScreenshotTool {
             if (pages.peek() != null && pages.peek().equals("login")) {
                 pages.poll();
                 later(1200, () -> {
-                    save(app, new File(out, "login.png"));
+                    save(app.scene().snapshot(null), new File(out, "login.png"));
                     app.enterAs(user, password);
                     next(app, pages, out);
                 });
@@ -62,13 +62,16 @@ public final class ScreenshotTool {
                 later(400, Platform::exit);
                 return;
             }
-            if (page.startsWith("patient:")) {
-                app.shell().openPatient(page.substring("patient:".length()));
+            boolean full = page.endsWith("+full");
+            String name = full ? page.substring(0, page.length() - 5) : page;
+            if (name.startsWith("patient:")) {
+                app.shell().openPatient(name.substring("patient:".length()));
             } else {
-                app.shell().go(Page.valueOf(page));
+                app.shell().go(Page.valueOf(name));
             }
             later(1300, () -> {
-                save(app, new File(out, page.toLowerCase().replace(':', '-') + ".png"));
+                File file = new File(out, page.toLowerCase().replace(':', '-').replace('+', '-') + ".png");
+                save(full ? app.shell().pageNode().snapshot(null, null) : app.scene().snapshot(null), file);
                 next(app, pages, out);
             });
         }
@@ -79,8 +82,7 @@ public final class ScreenshotTool {
             pause.play();
         }
 
-        private static void save(CareFlowApp app, File file) {
-            WritableImage image = app.scene().snapshot(null);
+        private static void save(WritableImage image, File file) {
             int w = (int) image.getWidth();
             int h = (int) image.getHeight();
             BufferedImage buffered = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);

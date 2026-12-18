@@ -1349,24 +1349,30 @@
 /* ============================================================ charts */
 
 .chart-bar {
-    -fx-background-color: linear-gradient(to top, rgba(96, 165, 250, 0.55), rgba(96, 165, 250, 0.9));
-    -fx-background-radius: 4 4 1 1;
+    -fx-background-color: linear-gradient(to top, rgba(96, 165, 250, 0.18), rgba(96, 165, 250, 0.55));
+    -fx-border-color: rgba(96, 165, 250, 0.55) transparent transparent transparent;
+    -fx-border-width: 1.5 0 0 0;
+    -fx-background-radius: 4 4 0 0;
+    -fx-border-radius: 4 4 0 0;
 }
 
 .chart-bar:hover {
-    -fx-background-color: linear-gradient(to top, rgba(147, 197, 253, 0.7), #93c5fd);
+    -fx-background-color: linear-gradient(to top, rgba(96, 165, 250, 0.3), rgba(96, 165, 250, 0.8));
 }
 
 .chart-bar.violet {
-    -fx-background-color: linear-gradient(to top, rgba(167, 139, 250, 0.55), rgba(167, 139, 250, 0.9));
+    -fx-background-color: linear-gradient(to top, rgba(167, 139, 250, 0.18), rgba(167, 139, 250, 0.55));
+    -fx-border-color: rgba(167, 139, 250, 0.6) transparent transparent transparent;
 }
 
 .chart-bar.emerald {
-    -fx-background-color: linear-gradient(to top, rgba(52, 211, 153, 0.5), rgba(52, 211, 153, 0.9));
+    -fx-background-color: linear-gradient(to top, rgba(52, 211, 153, 0.16), rgba(52, 211, 153, 0.5));
+    -fx-border-color: rgba(52, 211, 153, 0.6) transparent transparent transparent;
 }
 
 .chart-bar.today {
-    -fx-background-color: linear-gradient(to top, rgba(250, 250, 250, 0.6), #fafafa);
+    -fx-background-color: linear-gradient(to top, rgba(250, 250, 250, 0.35), rgba(250, 250, 250, 0.9));
+    -fx-border-color: #fafafa transparent transparent transparent;
 }
 
 .chart-grid-line {

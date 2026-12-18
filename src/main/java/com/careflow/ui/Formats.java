@@ -1,5 +1,8 @@
 package com.careflow.ui;
 
+import com.careflow.common.Money;
+
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -60,6 +63,18 @@ public final class Formats {
             return minutes + " min";
         }
         return (minutes / 60) + " h " + String.format("%02d", minutes % 60) + " min";
+    }
+
+    /** "EGP 31.9k" for large amounts, the full amount otherwise. */
+    public static String compactMoney(BigDecimal amount) {
+        double value = amount == null ? 0 : amount.doubleValue();
+        if (Math.abs(value) >= 1_000_000) {
+            return Money.CURRENCY + " " + String.format(Locale.ENGLISH, "%.1fM", value / 1_000_000);
+        }
+        if (Math.abs(value) >= 10_000) {
+            return Money.CURRENCY + " " + String.format(Locale.ENGLISH, "%.1fk", value / 1_000);
+        }
+        return Money.format(amount);
     }
 
     public static String percent(double fraction) {
