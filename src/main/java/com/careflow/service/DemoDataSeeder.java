@@ -33,6 +33,7 @@ import com.careflow.repository.DataStore;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.DayOfWeek;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -82,7 +83,8 @@ public final class DemoDataSeeder {
     private final List<Invoice> invoices = new ArrayList<>();
     private final List<ActivityEntry> activity = new ArrayList<>();
     private final Map<String, String> departmentKeyOfDoctor = new HashMap<>();
-    private final Set<String> patientBusy = new HashSet<>();
+    /** Appointments already given to each patient, per day ("P-1001@2026-12-18"). */
+    private final Map<String, List<Appointment>> patientDay = new HashMap<>();
 
     private int nextAppointment = 10001;
     private int nextConsultation = 5001;
@@ -394,40 +396,36 @@ public final class DemoDataSeeder {
         }
     }
 
+    /**
+     * Today's clinic, consistent with the queue: every appointment that is checked in or in
+     * progress gets a matching active queue token issued today, tokens are numbered in check-in
+     * order, and no patient holds more than one active token at a time.
+     */
     private void seedToday() {
-        List<QueueToken> todaysTokens = new ArrayList<>();
-        boolean inConsultationAssigned = false;
-        boolean urgentAssigned = false;
+        record Visit(Appointment appointment, Doctor doctor) {
+        }
+        List<Visit> completed = new ArrayList<>();
+        Map<Doctor, List<Appointment>> waitingCandidates = new LinkedHashMap<>();
+
+        // 1. book today's appointments and decide what happened to each one
         for (Doctor doctor : workingDoctors(today)) {
             List<LocalTime> all = allSlots(doctor, today);
             List<LocalTime> past = all.stream()
                     .filter(s -> !LocalDateTime.of(today, s).plusMinutes(doctor.getSlotMinutes()).isAfter(now)).toList();
             List<LocalTime> upcoming = all.stream().filter(s -> LocalDateTime.of(today, s).isAfter(now)).toList();
+            List<Appointment> candidates = new ArrayList<>();
 
             List<LocalTime> pastChosen = sample(past, Math.min(past.size(), 2 + random.nextInt(4)));
-            List<Appointment> waitingCandidates = new ArrayList<>();
             for (int i = 0; i < pastChosen.size(); i++) {
-                LocalTime slot = pastChosen.get(i);
-                Appointment appointment = newAppointment(doctor, today, slot);
+                Appointment appointment = newAppointment(doctor, today, pastChosen.get(i));
                 if (appointment == null) {
                     continue;
                 }
-                LocalDateTime start = LocalDateTime.of(today, slot);
                 boolean runningLate = upcoming.isEmpty() && i >= pastChosen.size() - 2;
                 if (runningLate) {
-                    waitingCandidates.add(appointment);
+                    candidates.add(appointment);
                 } else if (random.nextDouble() < 0.88) {
-                    LocalDateTime arrived = start.minusMinutes(5 + random.nextInt(15));
-                    appointment.checkIn(arrived);
-                    appointment.start();
-                    LocalDateTime finished = start.plusMinutes(doctor.getSlotMinutes());
-                    appointment.complete(finished);
-                    completeVisit(appointment, doctor, finished, false);
-                    QueueToken token = token(appointment, QueuePriority.NORMAL, arrived);
-                    token.call(start);
-                    token.beginConsultation();
-                    token.finish(QueueStatus.DONE, finished);
-                    todaysTokens.add(token);
+                    completed.add(new Visit(appointment, doctor));
                 } else {
                     appointment.markNoShow();
                 }
@@ -436,25 +434,65 @@ public final class DemoDataSeeder {
             List<LocalTime> upcomingChosen = sample(upcoming.stream().limit(10).toList(), Math.min(upcoming.size(), 2 + random.nextInt(4)));
             for (int i = 0; i < upcomingChosen.size(); i++) {
                 Appointment appointment = newAppointment(doctor, today, upcomingChosen.get(i));
-                if (appointment != null) {
-                    if (i < 2 && waitingCandidates.size() < 3) {
-                        waitingCandidates.add(appointment); // arrived early and is waiting
-                    }
+                if (appointment != null && i < 2 && candidates.size() < 3) {
+                    candidates.add(appointment); // arrived early and is waiting
                 }
             }
+            waitingCandidates.put(doctor, candidates);
+        }
 
-            for (int i = 0; i < waitingCandidates.size(); i++) {
-                Appointment appointment = waitingCandidates.get(i);
-                LocalDateTime arrived = now.minusMinutes(4 + random.nextInt(45));
+        // 2. visits already finished today, replayed in time order so a patient seen by two
+        //    doctors never holds two active tokens at once
+        List<QueueToken> todaysTokens = new ArrayList<>();
+        Map<String, LocalDateTime> patientFreeFrom = new HashMap<>();
+        completed.sort(Comparator.comparing(v -> v.appointment().startsAt()));
+        for (Visit visit : completed) {
+            Appointment appointment = visit.appointment();
+            LocalDateTime start = appointment.startsAt();
+            LocalDateTime arrived = latest(start.minusMinutes(5 + random.nextInt(15)),
+                    patientFreeFrom.get(appointment.getPatientId()), today.atStartOfDay());
+            LocalDateTime finished = start.plusMinutes(visit.doctor().getSlotMinutes());
+            appointment.checkIn(arrived);
+            appointment.start();
+            appointment.complete(finished);
+            completeVisit(appointment, visit.doctor(), finished, false);
+            QueueToken token = token(appointment, QueuePriority.NORMAL, arrived);
+            token.call(start);
+            token.beginConsultation();
+            token.finish(QueueStatus.DONE, finished);
+            todaysTokens.add(token);
+            patientFreeFrom.put(appointment.getPatientId(), finished);
+        }
+
+        // 3. the live queue: patients waiting now, and one already with a doctor
+        boolean inConsultationAssigned = false;
+        boolean urgentAssigned = false;
+        Set<String> queuedPatients = new HashSet<>();
+        for (Map.Entry<Doctor, List<Appointment>> entry : waitingCandidates.entrySet()) {
+            Doctor doctor = entry.getKey();
+            List<Appointment> seated = new ArrayList<>();
+            for (Appointment appointment : entry.getValue()) {
+                String patientId = appointment.getPatientId();
+                LocalDateTime earliest = latest(patientFreeFrom.get(patientId), today.atStartOfDay());
+                if (queuedPatients.contains(patientId) || earliest.isAfter(now)) {
+                    continue; // already in another queue: this appointment stays booked
+                }
+                LocalDateTime arrived = arrivalBetween(earliest, now);
                 appointment.checkIn(arrived);
+                queuedPatients.add(patientId);
+                seated.add(appointment);
+            }
+            for (int i = 0; i < seated.size(); i++) {
+                Appointment appointment = seated.get(i);
+                LocalDateTime arrived = appointment.getCheckedInAt();
                 QueuePriority priority = randomPriority();
                 if (!urgentAssigned && "gp".equals(departmentKeyOfDoctor.get(doctor.getId())) && !doctor.getFullName().contains("Sara")) {
                     priority = QueuePriority.URGENT;
                     urgentAssigned = true;
                 }
                 QueueToken token = token(appointment, priority, arrived);
-                if (!inConsultationAssigned && i == 0 && !doctor.getFullName().contains("Sara") && waitingCandidates.size() > 1) {
-                    token.call(now.minusMinutes(3));
+                if (!inConsultationAssigned && i == 0 && !doctor.getFullName().contains("Sara") && seated.size() > 1) {
+                    token.call(latest(now.minusMinutes(3), arrived));
                     token.beginConsultation();
                     appointment.start();
                     inConsultationAssigned = true;
@@ -465,12 +503,40 @@ public final class DemoDataSeeder {
 
         todaysTokens.sort(Comparator.comparing(QueueToken::getCheckedInAt));
         for (QueueToken token : todaysTokens) {
-            tokens.add(renumber(token));
-            if (token.getStatus().isActive()) {
-                activity(token.getCheckedInAt(), ActivityCategory.QUEUE, patientName(token.getPatientId())
-                        + " checked in as " + tokenNumberOf(token), "Nada Saleh");
+            QueueToken numbered = renumber(token);
+            tokens.add(numbered);
+            if (numbered.getStatus().isActive()) {
+                activity(numbered.getCheckedInAt(), ActivityCategory.QUEUE, patientName(numbered.getPatientId())
+                        + " checked in as " + numbered.getTokenNumber(), "Nada Saleh");
             }
         }
+    }
+
+    /**
+     * When a patient who is waiting now arrived: usually 4-48 minutes ago, but never before
+     * {@code earliest} (midnight, or the end of their previous visit today).
+     */
+    private LocalDateTime arrivalBetween(LocalDateTime earliest, LocalDateTime latest) {
+        long span = Duration.between(earliest, latest).toMinutes();
+        if (span <= 0) {
+            return latest;
+        }
+        long back = 4 + random.nextInt(45);
+        if (back > span) {
+            back = 1 + random.nextInt((int) Math.min(span, Integer.MAX_VALUE));
+        }
+        return latest.minusMinutes(back);
+    }
+
+    /** The latest of the given times, ignoring nulls. */
+    private static LocalDateTime latest(LocalDateTime first, LocalDateTime... others) {
+        LocalDateTime result = first;
+        for (LocalDateTime other : others) {
+            if (other != null && (result == null || other.isAfter(result))) {
+                result = other;
+            }
+        }
+        return result;
     }
 
     private void seedFutureDay(LocalDate day) {
@@ -510,22 +576,28 @@ public final class DemoDataSeeder {
         return chosen;
     }
 
-    /** Creates a booked appointment, or {@code null} if no free patient could be found. */
+    /**
+     * Creates a booked appointment, or {@code null} if no free patient could be found. A patient
+     * never gets two appointments with the same doctor on one day, nor two that overlap in time.
+     */
     private Appointment newAppointment(Doctor doctor, LocalDate day, LocalTime slot) {
         boolean pediatric = "peds".equals(departmentKeyOfDoctor.get(doctor.getId()));
-        List<Patient> pool = pediatric ? children : (random.nextDouble() < 0.1 ? children : adults);
-        for (int attempt = 0; attempt < 10; attempt++) {
-            Patient patient = pool.get(random.nextInt(pool.size()));
-            String busyKey = patient.getId() + "@" + day + "T" + slot;
-            if (patientBusy.add(busyKey)) {
+        List<Patient> pool = new ArrayList<>(pediatric ? children : (random.nextDouble() < 0.1 ? children : adults));
+        Collections.shuffle(pool, random);
+        LocalTime end = slot.plusMinutes(doctor.getSlotMinutes());
+        for (Patient patient : pool) {
+            List<Appointment> sameDay = patientDay.computeIfAbsent(patient.getId() + "@" + day, k -> new ArrayList<>());
+            boolean free = sameDay.stream().noneMatch(a -> a.getDoctorId().equals(doctor.getId()) || a.overlaps(day, slot, end));
+            if (free) {
                 ClinicalCase clinicalCase = randomCase(doctor);
                 LocalDateTime created = LocalDateTime.of(day.minusDays(1 + random.nextInt(10)), LocalTime.of(9 + random.nextInt(8), random.nextInt(4) * 15));
                 if (created.isAfter(now)) {
                     created = now.minusHours(2);
                 }
                 Appointment appointment = new Appointment("APT-" + nextAppointment++, patient.getId(), doctor.getId(), day,
-                        slot, slot.plusMinutes(doctor.getSlotMinutes()), clinicalCase.symptoms(), created);
+                        slot, end, clinicalCase.symptoms(), created);
                 appointments.add(appointment);
+                sameDay.add(appointment);
                 return appointment;
             }
         }
@@ -543,38 +615,34 @@ public final class DemoDataSeeder {
     }
 
     private QueueToken token(Appointment appointment, QueuePriority priority, LocalDateTime arrived) {
-        return new QueueToken("Q-" + String.format("%05d", nextToken++), "", appointment.getId(),
+        return new QueueToken("tmp-" + nextToken++, "", appointment.getId(),
                 appointment.getPatientId(), appointment.getDoctorId(), priority, arrived);
     }
 
     private int todayTokenCounter = 1;
-    private final Map<String, String> tokenNumbers = new HashMap<>();
 
-    /** Token numbers follow check-in order, so they are assigned once all of today's tokens exist. */
+    /**
+     * Token ids and numbers follow check-in order ({@code A-001}, {@code A-002}, ...), so they are
+     * assigned once all of today's tokens exist. The token's progress is replayed onto the copy.
+     */
     private QueueToken renumber(QueueToken token) {
-        String number = String.format("A-%03d", todayTokenCounter++);
-        tokenNumbers.put(token.getId(), number);
-        QueueToken numbered = new QueueToken(token.getId(), number, token.getAppointmentId(), token.getPatientId(),
-                token.getDoctorId(), token.getPriority(), token.getCheckedInAt());
-        switch (token.getStatus()) {
-            case DONE -> {
+        int sequence = todayTokenCounter++;
+        QueueToken numbered = new QueueToken(String.format("Q-%05d", sequence), String.format("A-%03d", sequence),
+                token.getAppointmentId(), token.getPatientId(), token.getDoctorId(), token.getPriority(),
+                token.getCheckedInAt());
+        QueueStatus status = token.getStatus();
+        if (status != QueueStatus.WAITING) {
+            if (token.getCalledAt() != null) {
                 numbered.call(token.getCalledAt());
-                numbered.beginConsultation();
-                numbered.finish(QueueStatus.DONE, token.getFinishedAt());
             }
-            case IN_CONSULTATION -> {
-                numbered.call(token.getCalledAt());
+            if (status == QueueStatus.IN_CONSULTATION || status == QueueStatus.DONE) {
                 numbered.beginConsultation();
             }
-            default -> {
-                // still waiting
+            if (!status.isActive()) {
+                numbered.finish(status, token.getFinishedAt());
             }
         }
         return numbered;
-    }
-
-    private String tokenNumberOf(QueueToken token) {
-        return tokenNumbers.getOrDefault(token.getId(), token.getTokenNumber());
     }
 
     // =================================================================== visits & billing

@@ -4,6 +4,7 @@ import com.careflow.AppContext;
 import com.careflow.exception.StorageException;
 import com.careflow.repository.DataStore;
 import com.careflow.service.DemoDataSeeder;
+import com.careflow.service.QueueSync;
 import com.careflow.ui.views.LoginView;
 import javafx.application.Application;
 import javafx.application.Platform;
@@ -86,6 +87,14 @@ public final class CareFlowApp extends Application {
             DemoDataSeeder.seedIfEmpty(store, clock);
         } catch (StorageException e) {
             warnings.add("Demo data could not be saved: " + e.getMessage());
+        }
+        try {
+            int repaired = QueueSync.repair(store.appointments, store.queueTokens, clock);
+            if (repaired > 0) {
+                System.out.println("CareFlow: repaired " + repaired + " queue record(s) that were out of sync with their appointments.");
+            }
+        } catch (StorageException e) {
+            warnings.add("The waiting queue could not be checked against today's appointments: " + e.getMessage());
         }
         return new AppContext(store, clock);
     }
