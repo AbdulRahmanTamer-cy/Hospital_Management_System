@@ -140,7 +140,7 @@ public final class BookingDialog {
             Doctor chosen = doctor.getValue();
             LocalDate day = Forms.dateValue(date);
             if (isReschedule) {
-                ctx.submit(dialog, () -> ctx.app().appointments().reschedule(rescheduling.getId(), day, selectedSlot),
+                ctx.submit(dialog, () -> ctx.app().hospital().rescheduleAppointment(rescheduling.getId(), day, selectedSlot),
                         "Appointment moved", a -> Formats.shortDate(a.getDate()) + " at " + Formats.time(a.getStartTime()),
                         a -> { });
             } else {

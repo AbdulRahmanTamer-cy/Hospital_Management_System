@@ -224,7 +224,7 @@ public final class AppointmentsView extends View {
                 noShow.setOnAction(e -> ctx.open(ModalDialog.confirm("Mark as no-show?",
                         "The appointment " + a.getId() + " will be closed as a no-show. This cannot be undone.",
                         "Mark no-show", true,
-                        () -> ctx.perform(() -> ctx.app().appointments().markNoShow(a.getId()),
+                        () -> ctx.perform(() -> ctx.app().hospital().markNoShow(a.getId()),
                                 "Marked as no-show", x -> a.getId() + " closed"))));
                 box.getChildren().add(noShow);
             }

@@ -88,9 +88,27 @@ public final class HospitalFacade {
         return transactions.inTransaction(() -> appointments.book(patientId, doctorId, date, start, reason));
     }
 
-    /** Patient arrived: mark the appointment checked in and give them a queue token. */
+    /** Moves a booked appointment to another slot (only booked appointments can move). */
+    public Result<Appointment> rescheduleAppointment(String appointmentId, LocalDate newDate, LocalTime newStart) {
+        return transactions.inTransaction(() -> appointments.reschedule(appointmentId, newDate, newStart));
+    }
+
+    /**
+     * Patient arrived: mark the appointment checked in and give them a queue token.
+     *
+     * <p>Refused when the appointment is not booked, or when the patient already holds an active
+     * token (waiting, called or with a doctor) for this or any other appointment.</p>
+     */
     public Result<QueueToken> checkIn(String appointmentId, QueuePriority priority) {
         return transactions.inTransaction(() -> {
+            Optional<Appointment> appointment = appointmentId == null ? Optional.empty() : appointments.find(appointmentId);
+            if (appointment.isPresent() && appointment.get().getStatus() == AppointmentStatus.BOOKED) {
+                Optional<QueueToken> held = queue.activeForPatient(appointment.get().getPatientId());
+                if (held.isPresent()) {
+                    return Result.fail(QueueService.alreadyQueuedMessage(patientName(appointment.get().getPatientId()),
+                            held.get(), doctors.nameOf(held.get().getDoctorId())));
+                }
+            }
             Result<Appointment> checkedIn = appointments.checkIn(appointmentId);
             if (checkedIn.isFailure()) {
                 return checkedIn.castFailure();
@@ -113,14 +131,20 @@ public final class HospitalFacade {
             if (cancelled.isFailure()) {
                 return cancelled;
             }
-            Optional<QueueToken> token = queue.forAppointment(appointmentId).filter(t -> t.getStatus().isActive());
-            if (token.isPresent()) {
-                Result<QueueToken> closed = queue.close(token.get().getId(), QueueStatus.DONE);
-                if (closed.isFailure()) {
-                    return closed.castFailure();
-                }
+            Result<Void> released = releaseToken(appointmentId, QueueStatus.DONE);
+            return released.isFailure() ? released.castFailure() : cancelled;
+        });
+    }
+
+    /** Closes an appointment as a no-show and takes the patient out of the queue if they were in it. */
+    public Result<Appointment> markNoShow(String appointmentId) {
+        return transactions.inTransaction(() -> {
+            Result<Appointment> noShow = appointments.markNoShow(appointmentId);
+            if (noShow.isFailure()) {
+                return noShow;
             }
-            return cancelled;
+            Result<Void> released = releaseToken(appointmentId, QueueStatus.NO_SHOW);
+            return released.isFailure() ? released.castFailure() : noShow;
         });
     }
 
@@ -197,12 +221,9 @@ public final class HospitalFacade {
             if (completed.isFailure()) {
                 return completed.castFailure();
             }
-            Optional<QueueToken> token = queue.forAppointment(appointmentId).filter(t -> t.getStatus().isActive());
-            if (token.isPresent()) {
-                Result<QueueToken> closed = queue.close(token.get().getId(), QueueStatus.DONE);
-                if (closed.isFailure()) {
-                    return closed.castFailure();
-                }
+            Result<Void> released = releaseToken(appointmentId, QueueStatus.DONE);
+            if (released.isFailure()) {
+                return released.castFailure();
             }
 
             Doctor doctor = doctors.find(appointment.getDoctorId()).orElseThrow();
@@ -269,6 +290,16 @@ public final class HospitalFacade {
                 consultations.historyFor(patientId),
                 consultations.prescriptionsFor(patientId),
                 billing.forPatient(patientId)));
+    }
+
+    /** Takes the appointment's active queue token, if any, out of the queue with the given status. */
+    private Result<Void> releaseToken(String appointmentId, QueueStatus finalStatus) {
+        Optional<QueueToken> token = queue.forAppointment(appointmentId).filter(t -> t.getStatus().isActive());
+        if (token.isEmpty()) {
+            return Result.ok();
+        }
+        Result<QueueToken> closed = queue.close(token.get().getId(), finalStatus);
+        return closed.isFailure() ? closed.castFailure() : Result.ok();
     }
 
     private String patientName(String patientId) {

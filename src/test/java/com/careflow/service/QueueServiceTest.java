@@ -5,6 +5,7 @@ import com.careflow.enums.AppointmentStatus;
 import com.careflow.enums.QueuePriority;
 import com.careflow.enums.QueueStatus;
 import com.careflow.model.Appointment;
+import com.careflow.model.Patient;
 import com.careflow.model.QueueToken;
 import com.careflow.patterns.strategy.ArrivalOrderStrategy;
 import com.careflow.patterns.strategy.FairWaitStrategy;
@@ -14,9 +15,11 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.time.LocalTime;
+import java.util.List;
 
 import static com.careflow.support.TestHospital.ok;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class QueueServiceTest {
@@ -132,5 +135,84 @@ class QueueServiceTest {
         arrive("Omar Ali", LocalTime.of(9, 30), QueuePriority.NORMAL);
 
         assertEquals(10.0, h.app.queue().averageWaitMinutes(), 0.001);
+    }
+
+    @Test
+    void anAppointmentCannotBeCheckedInTwice() {
+        Appointment appointment = h.book(h.patient("Mona Hassan"), LocalTime.of(9, 0));
+        QueueToken first = h.checkIn(appointment, QueuePriority.NORMAL);
+
+        Result<QueueToken> again = h.app.hospital().checkIn(appointment.getId(), QueuePriority.URGENT);
+
+        assertTrue(again.isFailure());
+        assertTrue(again.error().contains("already checked in"), again.error());
+        assertEquals(List.of(first.getId()), h.app.queue().today().stream().map(QueueToken::getId).toList(),
+                "no second token is issued");
+    }
+
+    @Test
+    void finishedAppointmentsCannotBeCheckedIn() {
+        Appointment appointment = h.book(h.patient("Mona Hassan"), LocalTime.of(9, 0));
+        ok(h.app.hospital().markNoShow(appointment.getId()));
+
+        Result<QueueToken> late = h.app.hospital().checkIn(appointment.getId(), QueuePriority.NORMAL);
+
+        assertTrue(late.isFailure());
+        assertTrue(late.error().contains("Only booked appointments"), late.error());
+        assertTrue(h.app.queue().today().isEmpty());
+    }
+
+    @Test
+    void enqueueRefusesASecondActiveTokenForTheSameAppointment() {
+        Appointment appointment = h.book(h.patient("Mona Hassan"), LocalTime.of(9, 0));
+        h.checkIn(appointment, QueuePriority.NORMAL);
+
+        Result<QueueToken> duplicate = h.app.queue().enqueue(appointment, QueuePriority.NORMAL);
+
+        assertTrue(duplicate.isFailure(), "the queue itself guards the invariant, not only the facade");
+        assertEquals(1, h.app.queue().today().size());
+    }
+
+    @Test
+    void aPatientCannotHoldTwoActiveQueueTokens() {
+        Patient habiba = h.patient("Habiba Nasser");
+        Appointment morning = h.book(habiba, LocalTime.of(9, 0));
+        Appointment later = h.book(habiba, h.addDoctor("Dr. Karim Mansour"), LocalTime.of(11, 0));
+        QueueToken token = h.checkIn(morning, QueuePriority.NORMAL);
+
+        Result<QueueToken> second = h.app.hospital().checkIn(later.getId(), QueuePriority.NORMAL);
+
+        assertTrue(second.isFailure());
+        assertTrue(second.error().contains("Habiba Nasser is already in the queue as " + token.getTokenNumber()
+                + " for Dr. Hana Said"), second.error());
+        assertEquals(AppointmentStatus.BOOKED, h.app.appointments().find(later.getId()).orElseThrow().getStatus(),
+                "the refused check-in is rolled back");
+        assertEquals(1, h.app.queue().today().size());
+        assertTrue(h.app.queue().enqueue(later, QueuePriority.NORMAL).isFailure(),
+                "the queue refuses it too when called directly");
+    }
+
+    @Test
+    void aPatientCanCheckInAgainOnceTheEarlierVisitLeftTheQueue() {
+        Patient habiba = h.patient("Habiba Nasser");
+        Appointment morning = h.book(habiba, LocalTime.of(9, 0));
+        Appointment later = h.book(habiba, h.addDoctor("Dr. Karim Mansour"), LocalTime.of(11, 0));
+        h.checkIn(morning, QueuePriority.NORMAL);
+        ok(h.app.hospital().cancelAppointment(morning.getId(), "Left"));
+
+        QueueToken token = h.checkIn(later, QueuePriority.NORMAL);
+
+        assertEquals("A-002", token.getTokenNumber(), "numbers keep counting up through the day");
+    }
+
+    @Test
+    void markingACheckedInPatientAsNoShowTakesThemOutOfTheQueue() {
+        Appointment appointment = h.book(h.patient("Mona Hassan"), LocalTime.of(9, 0));
+        QueueToken token = h.checkIn(appointment, QueuePriority.NORMAL);
+
+        ok(h.app.hospital().markNoShow(appointment.getId()));
+
+        assertEquals(QueueStatus.NO_SHOW, h.app.queue().find(token.getId()).orElseThrow().getStatus());
+        assertFalse(h.app.queue().activeForPatient(appointment.getPatientId()).isPresent());
     }
 }

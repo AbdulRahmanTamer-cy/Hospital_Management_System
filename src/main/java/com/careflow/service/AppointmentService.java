@@ -138,9 +138,20 @@ public final class AppointmentService {
 
     public Result<Appointment> checkIn(String appointmentId) {
         access.require(Permission.MANAGE_QUEUE);
-        Appointment appointment = appointments.findById(appointmentId).orElse(null);
-        if (appointment != null && appointment.getStatus() == AppointmentStatus.BOOKED
-                && !appointment.getDate().equals(LocalDate.now(clock))) {
+        Appointment appointment = appointmentId == null ? null : appointments.findById(appointmentId).orElse(null);
+        if (appointment == null) {
+            return Result.fail("Appointment not found.");
+        }
+        AppointmentStatus status = appointment.getStatus();
+        if (status == AppointmentStatus.CHECKED_IN || status == AppointmentStatus.IN_PROGRESS) {
+            return Result.fail("Appointment " + appointmentId + " is already checked in ("
+                    + status.label().toLowerCase() + "). A patient is checked in only once per appointment.");
+        }
+        if (status != AppointmentStatus.BOOKED) {
+            return Result.fail("Only booked appointments can be checked in. Appointment " + appointmentId + " is "
+                    + status.label().toLowerCase() + ".");
+        }
+        if (!appointment.getDate().equals(LocalDate.now(clock))) {
             return Result.fail("Patients can only be checked in on the day of their appointment ("
                     + appointment.getDate().format(DAY) + ").");
         }
@@ -294,6 +305,17 @@ public final class AppointmentService {
                         && a.getStatus().occupiesSlot() && a.overlaps(date, start, end));
         if (patientBusy) {
             return Result.fail("The patient already has another appointment at that time.");
+        }
+        Optional<Appointment> sameDay = appointments.findAll().stream()
+                .filter(a -> !a.getId().equals(ignoreId) && a.getPatientId().equals(patientId)
+                        && a.getDoctorId().equals(doctor.getId()) && a.getDate().equals(date)
+                        && !a.getStatus().isFinal())
+                .findFirst();
+        if (sameDay.isPresent()) {
+            Appointment existing = sameDay.get();
+            return Result.fail("The patient already has an active appointment with " + doctor.getFullName() + " on "
+                    + date.format(DAY) + " (" + existing.getId() + " at " + existing.getStartTime().format(TIME) + ", "
+                    + existing.getStatus().label().toLowerCase() + "). Reschedule or cancel it instead of booking a second one.");
         }
         return Result.ok(end);
     }

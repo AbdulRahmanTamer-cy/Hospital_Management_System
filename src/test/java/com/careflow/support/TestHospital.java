@@ -115,8 +115,20 @@ public final class TestHospital {
     }
 
     public Appointment book(Patient patient, LocalTime time) {
+        return book(patient, doctor, time);
+    }
+
+    public Appointment book(Patient patient, Doctor withDoctor, LocalTime time) {
         as("reception");
-        return ok(app.hospital().bookAppointment(patient.getId(), doctor.getId(), TODAY, time, "Check-up"));
+        return ok(app.hospital().bookAppointment(patient.getId(), withDoctor.getId(), TODAY, time, "Check-up"));
+    }
+
+    /** Adds another doctor to the same department, working the same hours as {@link #doctor}. */
+    public Doctor addDoctor(String name) {
+        as("admin");
+        return ok(app.doctors().add(new DoctorProfile(name, department.getId(), "Cardiology",
+                "+20 10 0000 " + (phoneCounter++), name.replaceAll("\\W", "").toLowerCase() + "@test.health", FEE, 30,
+                doctor.getSchedule())));
     }
 
     public QueueToken checkIn(Appointment appointment, QueuePriority priority) {

@@ -148,4 +148,44 @@ class AppointmentServiceTest {
         assertFalse(ten.isFree());
         assertTrue(slots.get(3).isBookable());
     }
+
+    @Test
+    void rejectsASecondActiveSameDayAppointmentWithTheSameDoctor() {
+        Appointment first = ok(book(mona, TODAY, LocalTime.of(10, 0)));
+
+        Result<Appointment> second = book(mona, TODAY, LocalTime.of(14, 0));
+
+        assertTrue(second.isFailure(), "a different, free slot is still a duplicate visit");
+        assertTrue(second.error().contains(first.getId()), second.error());
+        assertTrue(book(mona, TODAY.plusDays(1), LocalTime.of(14, 0)).isOk(), "another day is fine");
+        assertTrue(book(omar, TODAY, LocalTime.of(14, 0)).isOk(), "another patient is fine");
+    }
+
+    @Test
+    void sameDayDuplicateIsRejectedWhileTheFirstVisitIsCheckedIn() {
+        Appointment first = ok(book(mona, TODAY, LocalTime.of(10, 0)));
+        h.checkIn(first, QueuePriority.NORMAL);
+
+        assertTrue(book(mona, TODAY, LocalTime.of(14, 0)).isFailure());
+    }
+
+    @Test
+    void sameDayRebookingIsAllowedOnceTheFirstAppointmentIsCancelled() {
+        Appointment first = ok(book(mona, TODAY, LocalTime.of(10, 0)));
+        ok(h.app.hospital().cancelAppointment(first.getId(), "Wrong time"));
+
+        assertTrue(book(mona, TODAY, LocalTime.of(14, 0)).isOk());
+    }
+
+    @Test
+    void rescheduleCannotCreateASameDayDuplicate() {
+        ok(book(mona, TODAY, LocalTime.of(10, 0)));
+        Appointment tomorrow = ok(book(mona, TODAY.plusDays(1), LocalTime.of(10, 0)));
+
+        Result<Appointment> moved = h.app.hospital().rescheduleAppointment(tomorrow.getId(), TODAY, LocalTime.of(15, 0));
+
+        assertTrue(moved.isFailure(), moved.isOk() ? "" : moved.error());
+        assertTrue(h.app.hospital().rescheduleAppointment(tomorrow.getId(), TODAY.plusDays(1), LocalTime.of(15, 0)).isOk(),
+                "moving within its own day ignores the appointment itself");
+    }
 }

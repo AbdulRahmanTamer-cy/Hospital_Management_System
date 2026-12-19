@@ -62,12 +62,17 @@ public final class QueueService {
         if (priority == null) {
             return Result.fail("Choose a priority.");
         }
-        if (forAppointment(appointment.getId()).filter(t -> t.getStatus().isActive()).isPresent()) {
-            return Result.fail("This patient is already in the queue.");
+        Optional<QueueToken> sameAppointment = forAppointment(appointment.getId()).filter(t -> t.getStatus().isActive());
+        if (sameAppointment.isPresent()) {
+            return Result.fail("This appointment already has queue token " + sameAppointment.get().getTokenNumber()
+                    + " (" + sameAppointment.get().getStatus().label().toLowerCase() + ").");
+        }
+        Optional<QueueToken> samePatient = activeForPatient(appointment.getPatientId());
+        if (samePatient.isPresent()) {
+            return Result.fail(alreadyQueuedMessage("This patient", samePatient.get(), null));
         }
         LocalDateTime now = LocalDateTime.now(clock);
-        long issuedToday = tokens.findWhere(t -> t.getCheckedInAt().toLocalDate().equals(now.toLocalDate())).size();
-        String number = String.format("A-%03d", issuedToday + 1);
+        String number = nextTokenNumber(tokens, now.toLocalDate());
         String id = IdGenerator.next("Q-", 1, tokens.ids(), 5);
         QueueToken token = new QueueToken(id, number, appointment.getId(), appointment.getPatientId(),
                 appointment.getDoctorId(), priority, now);
@@ -157,6 +162,28 @@ public final class QueueService {
         return Result.ok(token);
     }
 
+    /**
+     * The next token number of the day ({@code A-001}, {@code A-002}, ...): one past the highest
+     * number issued on {@code day}, so numbers stay unique even if earlier tokens were removed.
+     */
+    static String nextTokenNumber(Repository<QueueToken> tokens, LocalDate day) {
+        int highest = tokens.findWhere(t -> t.getCheckedInAt().toLocalDate().equals(day)).stream()
+                .mapToInt(t -> tokenSequence(t.getTokenNumber()))
+                .max().orElse(0);
+        return String.format("A-%03d", highest + 1);
+    }
+
+    private static int tokenSequence(String tokenNumber) {
+        if (tokenNumber == null || !tokenNumber.startsWith("A-")) {
+            return 0;
+        }
+        try {
+            return Integer.parseInt(tokenNumber.substring(2));
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
     // ---------------------------------------------------------------- queries
 
     /** Waiting patients for a doctor (or everyone when {@code doctorId} is null), in call order. */
@@ -194,6 +221,27 @@ public final class QueueService {
     public Optional<QueueToken> forAppointment(String appointmentId) {
         return tokens.findWhere(t -> appointmentId.equals(t.getAppointmentId())).stream()
                 .max(Comparator.comparing(QueueToken::getCheckedInAt));
+    }
+
+    /**
+     * The token the patient currently holds in today's queue (waiting, called or with a doctor).
+     * A patient may hold at most one at a time.
+     */
+    public Optional<QueueToken> activeForPatient(String patientId) {
+        return today().stream()
+                .filter(t -> t.getStatus().isActive() && t.getPatientId().equals(patientId))
+                .findFirst();
+    }
+
+    /**
+     * Explains why a patient who already holds {@code token} cannot be checked in again;
+     * {@code doctorName} may be null when it is not known.
+     */
+    public static String alreadyQueuedMessage(String who, QueueToken token, String doctorName) {
+        return who + " is already in the queue as " + token.getTokenNumber()
+                + (doctorName == null ? "" : " for " + doctorName) + " ("
+                + token.getStatus().label().toLowerCase() + "). A patient can hold only one active queue token: "
+                + "complete, cancel or mark that visit as a no-show before checking in another appointment.";
     }
 
     /** Average minutes the currently waiting patients have been waiting. */
