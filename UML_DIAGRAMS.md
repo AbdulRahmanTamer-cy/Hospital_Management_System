@@ -1,6 +1,6 @@
 # CareFlow UML Diagrams
 
-UML model of the CareFlow Smart Hospital Management System, generated from the code in `src/main/java/com/careflow`. Each diagram is also available as a standalone Mermaid file in [`uml/`](uml/), so you can export it on its own, for example with `npx -p @mermaid-js/mermaid-cli mmdc -i uml/02-class-diagram.mmd -o class-diagram.svg`.
+UML model of the CareFlow Smart Hospital Management System, generated from the code in `src/main/java/com/careflow`. Each diagram is also available as a standalone Mermaid file in [`uml/`](uml/) and as a pre-rendered image in [`uml/png/`](uml/png/). To re-export a diagram after editing it, run for example `npx -p @mermaid-js/mermaid-cli mmdc -i uml/02-class-diagram.mmd -o class-diagram.svg`.
 
 > **Notation.** Mermaid has no native use case or activity diagram, so diagrams 1 and 5 are drawn as flowcharts. Inside flowchart labels, `#lt;` / `#gt;` are Mermaid entity codes for `<` / `>`: a raw `<<include>>` would be removed by Mermaid's HTML sanitizer.
 
@@ -20,7 +20,7 @@ UML model of the CareFlow Smart Hospital Management System, generated from the c
 
 Models the five `Role` actors (`Administrator`, `Receptionist`, `Doctor`, `Pharmacist`, `Accountant`) outside the CareFlow boundary, grouped by functional area. Each association is backed by a `Permission` in the matching `User` subclass. `<<include>>` edges show behaviour the base use case always runs (credential check, `AccessGuard.require`, slot validation, stock verification, invoice issuing). `<<extend>>` edges show optional behaviour (partial dispensing, partial payment, tests and prescriptions, CSV export, no-response handling).
 
-Source: [`uml/01-use-case.mmd`](uml/01-use-case.mmd)
+Source: [`uml/01-use-case.mmd`](uml/01-use-case.mmd) · PNG: [`uml/png/01-use-case.png`](uml/png/01-use-case.png)
 
 ```mermaid
 %% CareFlow - UML Use Case Diagram (rendered as a Mermaid flowchart)
@@ -192,7 +192,7 @@ flowchart LR
 
 Static structure of the real `com.careflow` packages: the abstract `User` hierarchy, the domain entities (which reference each other by id), builders, enums, the service layer and the repository/transaction abstractions. It also shows every design-pattern participant (State, Strategy, Decorator, Observer, Factory Method, Facade) with stereotypes, visibility, multiplicities, and inheritance, realization, composition, aggregation and dependency relationships.
 
-Source: [`uml/02-class-diagram.mmd`](uml/02-class-diagram.mmd)
+Source: [`uml/02-class-diagram.mmd`](uml/02-class-diagram.mmd) · PNG: [`uml/png/02-class-diagram.png`](uml/png/02-class-diagram.png)
 
 ```mermaid
 %% CareFlow - Core System Class Diagram
@@ -1028,7 +1028,7 @@ classDiagram
 
 Traces `BookingDialog` → `ViewContext.submit` → `HospitalFacade.bookAppointment` → `SnapshotTransactionManager.inTransaction` → `AppointmentService.book`. `alt` branches cover the permission check and each rule in `bookableDoctor`/`checkSlot` (inactive doctor, closed department, past slot, outside working hours, off-grid start, conflicting slot). The happy path ends with the atomic JSON write and Observer events. Any failure rolls the snapshots back and is shown in the dialog.
 
-Source: [`uml/03-sequence-appointment-booking.mmd`](uml/03-sequence-appointment-booking.mmd)
+Source: [`uml/03-sequence-appointment-booking.mmd`](uml/03-sequence-appointment-booking.mmd) · PNG: [`uml/png/03-sequence-appointment-booking.png`](uml/png/03-sequence-appointment-booking.png)
 
 ```mermaid
 %% CareFlow - Sequence Diagram #1: Appointment booking & validation
@@ -1130,7 +1130,7 @@ sequenceDiagram
 
 Follows `HospitalFacade.completeConsultation` inside one transaction. `ConsultationService.record` validates the draft and builds the `Prescription` and `Consultation`, then `InProgressState` moves the appointment to `COMPLETED`. Next, `QueueService.close` sets the token to `DONE` and `BillingService.issue` creates the visit invoice. Finally, the `EventBus` broadcast refreshes `DashboardView`, the queue and pharmacy screens, and the sidebar badges on the FX thread.
 
-Source: [`uml/04-sequence-consultation-completion.mmd`](uml/04-sequence-consultation-completion.mmd)
+Source: [`uml/04-sequence-consultation-completion.mmd`](uml/04-sequence-consultation-completion.mmd) · PNG: [`uml/png/04-sequence-consultation-completion.png`](uml/png/04-sequence-consultation-completion.png)
 
 ```mermaid
 %% CareFlow - Sequence Diagram #2: Consultation completion
@@ -1255,7 +1255,7 @@ sequenceDiagram
 
 Operational workflow in four swimlanes. The receptionist looks up or registers the patient, books (with a slot-validation loop) and checks in with a priority. The doctor calls the next patient (with the `missedCalls` / `maxMissedCalls` no-response loop) and completes the consultation. After the fork, the pharmacist dispenses in full or in part, or rejects, while the accountant adjusts invoices and records payments until the balance reaches zero.
 
-Source: [`uml/05-activity-patient-journey.mmd`](uml/05-activity-patient-journey.mmd)
+Source: [`uml/05-activity-patient-journey.mmd`](uml/05-activity-patient-journey.mmd) · PNG: [`uml/png/05-activity-patient-journey.png`](uml/png/05-activity-patient-journey.png)
 
 ```mermaid
 %% CareFlow - Activity Diagram: end-to-end patient visit (rendered as a Mermaid flowchart)
@@ -1398,7 +1398,7 @@ flowchart TD
 
 Every `AppointmentStatus` value with the transitions the State pattern classes allow (`BookedState`, `CheckedInState`, `InProgressState`, `FinalState`). Labels follow `event [guard] / action`, using the guards the services enforce (check-in only on the appointment day, no-show after the missed-call limit). `COMPLETED`, `CANCELLED` and `NO_SHOW` are terminal: `FinalState` refuses every further event.
 
-Source: [`uml/06-state-appointment.mmd`](uml/06-state-appointment.mmd)
+Source: [`uml/06-state-appointment.mmd`](uml/06-state-appointment.mmd) · PNG: [`uml/png/06-state-appointment.png`](uml/png/06-state-appointment.png)
 
 ```mermaid
 %% CareFlow - State Diagram #1: Appointment lifecycle
@@ -1457,7 +1457,7 @@ stateDiagram-v2
 
 `HospitalFacade.dispense` validates remaining quantity and stock (`Medication.hasStock`) before changing anything. It then decrements stock, records partial or full dispensing, logs `DispenseRecord`s and issues a pharmacy invoice. If the `invoices.json` write fails, `InMemoryRepository.save` reverts its row, and `SnapshotTransactionManager` catches the `StorageException` and restores all 13 repositories in memory and on disk, so inventory and prescriptions never diverge.
 
-Source: [`uml/07-sequence-pharmacy-rollback.mmd`](uml/07-sequence-pharmacy-rollback.mmd)
+Source: [`uml/07-sequence-pharmacy-rollback.mmd`](uml/07-sequence-pharmacy-rollback.mmd) · PNG: [`uml/png/07-sequence-pharmacy-rollback.png`](uml/png/07-sequence-pharmacy-rollback.png)
 
 ```mermaid
 %% CareFlow - Sequence Diagram #3: Pharmacy dispensing & failure rollback
@@ -1586,7 +1586,7 @@ sequenceDiagram
 
 Two composite regions. `PrescriptionStatus` is recomputed by `Prescription.recordDispensed()` and `reject()`, with guards such as `isFullyDispensed()` and `!hasStock(requested)`. `InvoiceState` is derived on demand by `Invoice.getState()` from the decorated `getTotal()` and the recorded payments. This is why discount and insurance adjustments can settle an invoice or reopen a `PAID` one.
 
-Source: [`uml/08-state-prescription-invoice.mmd`](uml/08-state-prescription-invoice.mmd)
+Source: [`uml/08-state-prescription-invoice.mmd`](uml/08-state-prescription-invoice.mmd) · PNG: [`uml/png/08-state-prescription-invoice.png`](uml/png/08-state-prescription-invoice.png)
 
 ```mermaid
 %% CareFlow - State Diagram #2: Prescription & Invoice lifecycles
@@ -1668,7 +1668,7 @@ stateDiagram-v2
 
 The `AppContext` composition root wires four layers with strictly top-down dependencies: UI/JavaFX → services and patterns → repository and JSON persistence → domain/enums/exceptions. Each implemented pattern sits in the layer that owns it. State, Decorator and Factory Method are in the domain layer because `Appointment`, `Invoice` and `JsonCodec` import them.
 
-Source: [`uml/09-architecture-component.mmd`](uml/09-architecture-component.mmd)
+Source: [`uml/09-architecture-component.mmd`](uml/09-architecture-component.mmd) · PNG: [`uml/png/09-architecture-component.png`](uml/png/09-architecture-component.png)
 
 ```mermaid
 %% CareFlow - Layered Architecture & Design Patterns Map
